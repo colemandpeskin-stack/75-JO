@@ -1,0 +1,349 @@
+export type Mode = "demo" | "live";
+
+export interface Session {
+  userId: string;
+  email: string | null;
+}
+
+export interface Profile {
+  id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  is_demo: boolean;
+}
+
+export interface ReminderPref {
+  on: boolean;
+  time: string; // HH:MM local
+}
+
+export type ReminderKey = "morning" | "workout" | "reading" | "unfinished" | "journal" | "milestones";
+
+export interface NotificationPrefs {
+  reminders?: Partial<Record<ReminderKey, ReminderPref>>;
+}
+
+export interface Settings {
+  user_id: string;
+  timezone: string;
+  birthdate: string | null;
+  start_weight: number | null;
+  fitness_goals: string | null;
+  protein_target: number;
+  water_target_oz: number;
+  sleep_target: number;
+  pages_target: number;
+  creatine_enabled: boolean;
+  notification_prefs: NotificationPrefs;
+  active_group_id: string | null;
+  onboarded: boolean;
+}
+
+export type LifestyleKey = "creatine" | "sleep" | "bed" | "no_social";
+
+export interface Group {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  invite_code: string;
+  admin_id: string;
+  start_date: string;
+  rush_dates: string[];
+  disabled_tasks: LifestyleKey[];
+  created_at: string;
+}
+
+export interface GroupPreview {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  start_date: string;
+  member_count: number;
+}
+
+export interface Task {
+  id: string;
+  group_id: string;
+  label: string;
+  sort: number;
+}
+
+export interface Challenge {
+  id: string;
+  user_id: string;
+  group_id: string | null;
+  start_date: string;
+  end_date: string;
+}
+
+export interface Member {
+  user_id: string;
+  role: "admin" | "member";
+  joined_at: string;
+  profile: Profile;
+  start_date: string | null;
+}
+
+export interface DailyLog {
+  user_id: string;
+  log_date: string;
+  diet_ok: boolean;
+  water_oz: number;
+  pages_read: number;
+  sleep_hours: number | null;
+  creatine: boolean;
+  bed_made: boolean;
+  no_social_am: boolean;
+  weight: number | null;
+  custom: Record<string, boolean>;
+  status: "normal" | "excused";
+  excuse_note: string | null;
+  // server-managed
+  rush_used: boolean;
+  protein_g: number;
+  workout_count: number;
+  workout_minutes: number;
+  has_photo: boolean;
+  has_journal: boolean;
+  tasks_done: number;
+  tasks_total: number;
+  completion: number;
+  core_complete: boolean;
+  updated_at: string;
+}
+
+export type LogPatch = Partial<
+  Pick<
+    DailyLog,
+    | "diet_ok"
+    | "water_oz"
+    | "pages_read"
+    | "sleep_hours"
+    | "creatine"
+    | "bed_made"
+    | "no_social_am"
+    | "weight"
+    | "custom"
+    | "status"
+    | "excuse_note"
+  >
+>;
+
+export const WORKOUT_TYPES = [
+  "lifting",
+  "running",
+  "walking",
+  "hockey",
+  "surfing",
+  "cycling",
+  "yoga",
+  "calisthenics",
+  "mobility",
+  "swimming",
+  "sports",
+  "other",
+] as const;
+export type WorkoutType = (typeof WORKOUT_TYPES)[number];
+
+export interface Exercise {
+  name: string;
+  sets: number;
+  reps: number;
+  weight: number; // lb; 0 = bodyweight
+}
+
+export interface Workout {
+  id: string;
+  user_id: string;
+  log_date: string;
+  type: WorkoutType;
+  duration_min: number;
+  outdoor: boolean;
+  started_at: string;
+  modified: boolean;
+  notes: string | null;
+  photo_path: string | null;
+  exercises: Exercise[];
+  created_at: string;
+}
+
+export type WorkoutInput = Pick<Workout, "log_date" | "type" | "duration_min" | "outdoor" | "started_at" | "modified"> & {
+  notes?: string | null;
+  photo_path?: string | null;
+  exercises?: Exercise[];
+};
+
+export interface NutritionEntry {
+  id: string;
+  log_date: string;
+  label: string;
+  protein_g: number;
+  created_at: string;
+}
+
+export interface Photo {
+  id: string;
+  user_id: string;
+  log_date: string;
+  storage_path: string;
+  shared: boolean;
+  created_at: string;
+}
+
+export interface Journal {
+  log_date: string;
+  prompts: Record<string, string>;
+  body: string;
+  discipline: number | null;
+}
+
+export interface RushPass {
+  id: string;
+  rush_date: string;
+  used_at: string;
+}
+
+export const REACTIONS = ["🔥", "💪", "👏", "🙌", "💯"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+export type PostKind = "text" | "workout" | "day_complete" | "achievement" | "meal" | "motivation" | "milestone" | "photo";
+
+export interface Post {
+  id: string;
+  group_id: string;
+  user_id: string;
+  kind: PostKind;
+  body: string;
+  media_path: string | null;
+  photo_path: string | null; // storage path of a shared progress photo
+  meta: Record<string, unknown>;
+  created_at: string;
+  author: Profile;
+  reactions: { emoji: Reaction; user_id: string }[];
+  comment_count: number;
+}
+
+export interface PostInput {
+  group_id: string;
+  kind: PostKind;
+  body: string;
+  media_path?: string | null;
+  photo_id?: string | null;
+  meta?: Record<string, unknown>;
+}
+
+export interface Comment {
+  id: string;
+  post_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+  author: Profile;
+}
+
+export interface DayStat {
+  user_id: string;
+  log_date: string;
+  completion: number;
+  core_complete: boolean;
+  excused: boolean;
+  workouts: number;
+  workout_minutes: number;
+  pages: number;
+}
+
+export interface AppNotification {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link: string | null;
+  read: boolean;
+  created_at: string;
+}
+
+export interface MeBundle {
+  profile: Profile;
+  settings: Settings;
+  challenge: Challenge | null;
+  group: Group | null;
+  tasks: Task[];
+}
+
+export interface CreateGroupInput {
+  name: string;
+  start_date: string;
+  rush_dates?: string[];
+  disabled_tasks?: LifestyleKey[];
+  my_start?: string | null;
+}
+
+export interface Api {
+  mode: Mode;
+  // auth
+  getSession(): Promise<Session | null>;
+  signUp(email: string, password: string, displayName: string): Promise<{ needsConfirmation: boolean }>;
+  signIn(email: string, password: string): Promise<void>;
+  resetPassword(email: string): Promise<void>;
+  signOut(): Promise<void>;
+  // me
+  getMe(): Promise<MeBundle>;
+  updateProfile(patch: Partial<Pick<Profile, "username" | "display_name" | "avatar_url">>): Promise<void>;
+  usernameAvailable(name: string): Promise<boolean>;
+  updateSettings(patch: Partial<Omit<Settings, "user_id">>): Promise<void>;
+  updateChallengeStart(date: string): Promise<void>;
+  uploadAvatar(file: Blob): Promise<string>;
+  // groups
+  createGroup(input: CreateGroupInput): Promise<Group>;
+  previewGroup(code: string): Promise<GroupPreview | null>;
+  joinGroup(code: string, myStart?: string | null): Promise<string>;
+  updateGroup(id: string, patch: Partial<Pick<Group, "name" | "avatar_url" | "start_date" | "rush_dates" | "disabled_tasks">>): Promise<void>;
+  uploadGroupAvatar(groupId: string, file: Blob): Promise<string>;
+  regenerateInvite(groupId: string): Promise<string>;
+  getMembers(groupId: string): Promise<Member[]>;
+  removeMember(groupId: string, userId: string): Promise<void>;
+  transferAdmin(groupId: string, userId: string): Promise<void>;
+  leaveGroup(groupId: string): Promise<void>;
+  addTask(groupId: string, label: string): Promise<void>;
+  deleteTask(id: string): Promise<void>;
+  groupDayStats(groupId: string): Promise<DayStat[]>;
+  // daily
+  getLog(date: string): Promise<DailyLog | null>;
+  getLogs(from: string, to: string): Promise<DailyLog[]>;
+  saveLog(date: string, patch: LogPatch): Promise<DailyLog>;
+  getWorkouts(from: string, to: string): Promise<Workout[]>;
+  addWorkout(input: WorkoutInput): Promise<Workout>;
+  deleteWorkout(id: string): Promise<void>;
+  getNutrition(date: string): Promise<NutritionEntry[]>;
+  addNutrition(date: string, label: string, protein: number): Promise<void>;
+  deleteNutrition(id: string): Promise<void>;
+  getJournal(date: string): Promise<Journal | null>;
+  saveJournal(entry: Journal): Promise<void>;
+  // photos & media
+  listPhotos(): Promise<Photo[]>;
+  uploadPhoto(date: string, file: Blob): Promise<Photo>;
+  deletePhoto(photo: Photo): Promise<void>;
+  setPhotoShared(id: string, shared: boolean): Promise<void>;
+  photoUrls(paths: string[]): Promise<Record<string, string>>;
+  uploadMedia(file: Blob): Promise<string>;
+  mediaUrls(paths: string[]): Promise<Record<string, string>>;
+  // rush
+  getRushPasses(): Promise<RushPass[]>;
+  useRushPass(date: string): Promise<void>;
+  // social
+  getFeed(groupId: string): Promise<Post[]>;
+  createPost(input: PostInput): Promise<void>;
+  deletePost(id: string): Promise<void>;
+  setReaction(postId: string, emoji: Reaction, on: boolean): Promise<void>;
+  getComments(postId: string): Promise<Comment[]>;
+  addComment(postId: string, body: string): Promise<void>;
+  deleteComment(id: string): Promise<void>;
+  // notifications
+  getNotifications(): Promise<AppNotification[]>;
+  markNotificationsRead(): Promise<void>;
+  savePushSubscription(sub: PushSubscriptionJSON): Promise<void>;
+  // account
+  exportData(): Promise<unknown>;
+  deleteAccount(): Promise<void>;
+}

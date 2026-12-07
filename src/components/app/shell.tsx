@@ -1,0 +1,80 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CalendarCheck2, Flame, Home, Rss, Trophy, User } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useApp } from "./app-provider";
+import { DemoBanner } from "./demo-banner";
+import { ReminderScheduler } from "./reminders";
+
+const NAV = [
+  { href: "/today", label: "Today", icon: Home },
+  { href: "/progress", label: "Progress", icon: CalendarCheck2 },
+  { href: "/feed", label: "Feed", icon: Rss },
+  { href: "/squad", label: "Squad", icon: Trophy },
+  { href: "/me", label: "Me", icon: User },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { api, me, day, phase } = useApp();
+  const active = (href: string) => pathname === href || pathname.startsWith(href + "/");
+
+  return (
+    <div className="min-h-dvh">
+      {api.mode === "demo" && <DemoBanner />}
+      <ReminderScheduler />
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-bg px-5 py-8 lg:flex">
+        <Link href="/today" className="font-display text-3xl font-black tracking-tight">
+          80<span className="text-volt">HARD</span>
+        </Link>
+        <p className="mt-1 text-xs text-muted">The Generational Lock-In.</p>
+        <nav className="mt-10 flex flex-col gap-1">
+          {NAV.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className={cn(
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition",
+                active(href) ? "bg-surface-2 text-fg" : "text-muted hover:text-fg",
+              )}
+            >
+              <Icon className={cn("size-5", active(href) && "text-volt")} />
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-auto rounded-2xl border border-line bg-surface p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{me.group?.name ?? "No squad"}</p>
+          <p className="mt-1 flex items-center gap-1.5 font-display text-2xl font-bold">
+            <Flame className="size-5 text-flame" />
+            {phase === "upcoming" ? "Starts soon" : phase === "finished" ? "Complete" : `Day ${day}/80`}
+          </p>
+        </div>
+      </aside>
+
+      <div className="lg:pl-64">
+        <main className="mx-auto w-full max-w-2xl px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-8 lg:pb-16 lg:pt-10">
+          {children}
+        </main>
+      </div>
+
+      {/* Mobile bottom nav */}
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/85 backdrop-blur-xl lg:hidden" aria-label="Primary">
+        <div className="mx-auto grid max-w-lg grid-cols-5">
+          {NAV.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className={cn("flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold uppercase tracking-wider transition", active(href) ? "text-fg" : "text-dim")}
+            >
+              <Icon className={cn("size-[22px]", active(href) && "text-volt")} strokeWidth={active(href) ? 2.4 : 2} />
+              {label}
+            </Link>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}

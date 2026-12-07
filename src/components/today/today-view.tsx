@@ -1,0 +1,235 @@
+"use client";
+import * as React from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, Check, CloudOff, Flame, Loader2, Sparkles, Trophy, CalendarClock, BookOpen, Utensils } from "lucide-react";
+import { useApp } from "@/components/app/app-provider";
+import { NotificationsButton } from "@/components/app/notifications-sheet";
+import { Card, Eyebrow } from "@/components/ui/card";
+import { Ring } from "@/components/ui/ring";
+import { Button } from "@/components/ui/button";
+import { FullPageSpinner } from "@/components/ui/misc";
+import { RUSH_PASSES, computeStreaks, dailyMessage, dayNumber, endDate, CORE_RULES } from "@/lib/challenge";
+import { diffDays, formatDate, formatLong } from "@/lib/dates";
+import type { DailyLog, RushPass } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
+import { useDay } from "./use-day";
+import { Checklist, ProteinCard, ReadingCard, SleepWeightCard, WaterCard } from "./trackers";
+import { DayCompleteCard, ExcuseCard, GroupSummary, JournalCard, PhotoCard, RushPassCard, WorkoutsCard } from "./sections";
+
+export function TodayView() {
+  const { me, today, phase } = useApp();
+  const params = useSearchParams();
+  const start = me.challenge?.start_date ?? me.group?.start_date ?? today;
+  const end = endDate(start);
+  const lastLoggable = today < end ? today : end;
+  const requested = params.get("date");
+  const date = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested >= start && requested <= lastLoggable ? requested : lastLoggable;
+
+  if (!me.challenge) return <NoChallenge />;
+  if (phase === "upcoming") return <Upcoming start={start} />;
+  return <DayView key={date} date={date} start={start} />;
+}
+
+function DayView({ date, start }: { date: string; start: string }) {
+  const { api, today, phase } = useApp();
+  const day = useDay(date);
+  const [history, setHistory] = React.useState<DailyLog[]>([]);
+  const [passes, setPasses] = React.useState<RushPass[]>([]);
+  const n = dayNumber(start, date);
+  const isToday = date === today;
+
+  const loadMeta = React.useCallback(() => {
+    api.getLogs(start, today).then(setHistory).catch(() => {});
+    api.getRushPasses().then(setPasses).catch(() => {});
+  }, [api, start, today]);
+  React.useEffect(loadMeta, [loadMeta]);
+
+  if (day.loading) return <FullPageSpinner />;
+
+  const ev = day.evaluation;
+  const days = history
+    .filter((h) => h.log_date !== date)
+    .map((h) => ({ log_date: h.log_date, completion: h.completion, core_complete: h.core_complete, excused: h.status === "excused" }));
+  days.push({ log_date: date, completion: ev.completion, core_complete: ev.coreComplete, excused: day.log?.status === "excused" });
+  const streaks = computeStreaks(days, start, today);
+  const remaining = RUSH_PASSES - passes.length;
+
+  return (
+    <div className="space-y-4">
+      {!isToday && (
+        <Link href="/today" className="flex items-center gap-2 rounded-2xl border border-flame/30 bg-flame/10 px-4 py-3 text-sm font-semibold text-flame">
+          <ArrowLeft className="size-4" /> Editing {formatLong(date)} · back to today
+        </Link>
+      )}
+      {phase === "finished" && (
+        <Link href="/recap" className="flex items-center justify-between rounded-2xl border border-volt/40 bg-volt/10 px-4 py-3 text-sm font-semibold text-volt">
+          <span className="flex items-center gap-2">
+            <Trophy className="size-4" /> 80 days complete — see your recap
+          </span>
+          <span>→</span>
+        </Link>
+      )}
+
+      <header className="flex items-start justify-between gap-4 animate-rise">
+        <div className="min-w-0">
+          <Eyebrow>{formatLong(date)}</Eyebrow>
+          <h1 className="mt-1 font-display text-[64px] font-black italic leading-[0.85] tabular">
+            Day {n}
+            <span className="text-2xl text-dim not-italic">/80</span>
+          </h1>
+          <p className="mt-3 max-w-md text-sm text-muted">{dailyMessage(date, n)}</p>
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <NotificationsButton />
+          <SaveBadge state={day.saveState} />
+        </div>
+      </header>
+
+      <Card className="grid grid-cols-[auto_1fr] items-center gap-5 p-4 animate-rise">
+        <Ring value={ev.completion / 100} size={112} stroke={11} color={ev.coreComplete ? "var(--color-volt)" : "var(--color-fg)"}>
+          <div className="text-center">
+            <div className="font-display text-3xl font-black tabular">{Math.round(ev.completion)}%</div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+              {ev.done}/{ev.total}
+            </div>
+          </div>
+        </Ring>
+        <div className="grid grid-cols-3 gap-2">
+          <Stat icon={<Flame className="size-4 text-flame" />} value={streaks.current} label="Streak" accent="text-flame" />
+          <Stat icon={<Trophy className="size-4 text-muted" />} value={streaks.longest} label="Best" />
+          <Stat icon={<Sparkles className="size-4 text-rush" />} value={remaining} label="Passes" accent="text-rush" />
+        </div>
+      </Card>
+
+      {ev.coreComplete && <DayCompleteCard dayNumber={n} date={date} />}
+
+      <Checklist day={day} />
+      <WorkoutsCard day={day} date={date} />
+      <WaterCard day={day} />
+      <ProteinCard day={day} date={date} />
+      <ReadingCard day={day} />
+      <SleepWeightCard day={day} />
+      <PhotoCard day={day} date={date} />
+      <JournalCard day={day} date={date} />
+      <RushPassCard
+        date={date}
+        passes={passes}
+        onUsed={() => {
+          loadMeta();
+          day.reload();
+        }}
+      />
+      <GroupSummary />
+      <ExcuseCard day={day} />
+    </div>
+  );
+}
+
+function Stat({ icon, value, label, accent }: { icon: React.ReactNode; value: number; label: string; accent?: string }) {
+  return (
+    <div className="rounded-2xl bg-surface-2 px-2 py-3 text-center">
+      <div className="flex justify-center">{icon}</div>
+      <div className={cn("mt-1 font-display text-3xl font-black leading-none tabular", accent)}>{value}</div>
+      <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</div>
+    </div>
+  );
+}
+
+function SaveBadge({ state }: { state: string }) {
+  if (state === "idle") return null;
+  return (
+    <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted" aria-live="polite">
+      {state === "saving" && (
+        <>
+          <Loader2 className="size-3 animate-spin" /> Saving
+        </>
+      )}
+      {state === "saved" && (
+        <>
+          <Check className="size-3 text-volt" /> Saved
+        </>
+      )}
+      {state === "error" && (
+        <>
+          <CloudOff className="size-3 text-danger" /> Not saved
+        </>
+      )}
+    </span>
+  );
+}
+
+function Upcoming({ start }: { start: string }) {
+  const { today, me } = useApp();
+  const days = diffDays(start, today);
+  return (
+    <div className="space-y-4">
+      <header className="flex items-start justify-between">
+        <div>
+          <Eyebrow>{me.group?.name ?? "Your challenge"}</Eyebrow>
+          <h1 className="mt-1 font-display text-6xl font-black italic leading-[0.85]">
+            {days} {days === 1 ? "day" : "days"}
+            <br />
+            <span className="text-volt">to lock-in.</span>
+          </h1>
+        </div>
+        <NotificationsButton />
+      </header>
+      <Card className="flex items-center gap-4">
+        <CalendarClock className="size-8 text-volt" />
+        <div>
+          <p className="font-semibold">Day 1 is {formatLong(start)}</p>
+          <p className="text-sm text-muted">Day 80 lands on {formatDate(endDate(start), { month: "long", day: "numeric" })}.</p>
+        </div>
+      </Card>
+      <Card>
+        <p className="font-display text-lg font-bold">Use the runway</p>
+        <ul className="mt-3 space-y-3 text-sm text-muted">
+          <li className="flex gap-3">
+            <Utensils className="size-4 shrink-0 text-volt" /> Clear the junk food out. Stock up from the approved list.
+          </li>
+          <li className="flex gap-3">
+            <BookOpen className="size-4 shrink-0 text-volt" /> Pick your first nonfiction book.
+          </li>
+          <li className="flex gap-3">
+            <Sparkles className="size-4 shrink-0 text-volt" /> Admins: set rush dates and lifestyle goals before day one — they lock at the start.
+          </li>
+        </ul>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="secondary">
+            <Link href="/diet">Diet guide</Link>
+          </Button>
+          <Button asChild size="sm" variant="secondary">
+            <Link href="/rules">Rules</Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/squad">Invite friends</Link>
+          </Button>
+        </div>
+      </Card>
+      <div className="grid gap-2">
+        {CORE_RULES.map((r, i) => (
+          <div key={r.title} className="flex gap-3 rounded-2xl border border-line p-4">
+            <span className="font-display font-bold text-volt">{String(i + 1).padStart(2, "0")}</span>
+            <span className="text-sm">{r.title}</span>
+          </div>
+        ))}
+      </div>
+      <GroupSummary />
+    </div>
+  );
+}
+
+function NoChallenge() {
+  return (
+    <div className="grid min-h-[60dvh] place-items-center text-center">
+      <div>
+        <h1 className="font-display text-4xl font-black italic">No active challenge</h1>
+        <p className="mt-2 text-muted">Join or create a squad to start your 80 days.</p>
+        <Button asChild className="mt-6">
+          <Link href="/squad">Find a squad</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}

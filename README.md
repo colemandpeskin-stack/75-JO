@@ -1,36 +1,152 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 80 HARD — The Generational Lock-In
 
-## Getting Started
+A mobile-first social fitness challenge for college students and friend groups. Eighty consecutive days of two workouts, a modified animal-based diet, water, reading, protein, progress photos and nightly journaling, with squads, leaderboards, a feed and rush passes.
 
-First, run the development server:
+**Stack:** Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn-style UI (Radix) · Supabase (Auth, Postgres + RLS, Storage) · Recharts · Web Push · PWA · Vercel. Every service runs on a free tier.
+
+---
+
+## Features
+
+| Area | What's included |
+|---|---|
+| **Daily tracking** | Auto-saving checklist: 10 core standards plus lifestyle goals. Water, protein (meal entries), reading and sleep trackers, private weight, progress photos, journal with prompts and a discipline score. You can edit any past day. |
+| **Workouts** | 12 categories, duration, indoor/outdoor, start time, notes, optional photo, health-modification flag. **Exercise log with sets × reps × weight**, volume, and a **Personal Records** board. Checks for two 45-minute sessions, one outdoors, start times 3 h apart. |
+| **Squads** | Private groups, 8-character invite codes, shareable `/join/CODE` links, admin roles, member management, rush dates, configurable lifestyle goals and custom goals (locked once the challenge starts). |
+| **Leaderboard** | Today / week / overall rankings on completion %, full days, current and longest streak, workouts, pages and today's status. **Never** ranks weight, physique or alcohol. |
+| **Feed** | Voluntary posts (workouts with exercises, day complete, PRs, meals, milestones, hype) with images, five reactions, comments, and notifications. Nothing is auto-posted. |
+| **Progress photos** | Private by default. Share an individual photo with your squad: it shows in the feed and in the **Squad progress** gallery. **Send to friends** opens the phone's share sheet (iMessage, Instagram…). Only your own photos can leave the squad. Starting vs latest side-by-side comparison and a chronological gallery. |
+| **Progress** | Interactive 80-day calendar (complete / partial / missed / today / upcoming / rush / health-excused). Tap a day to review or edit it. Charts for consistency, weight, workouts, protein, sleep and reading. |
+| **Rush passes** | 5 per person, designated rush dates only, 21+ only, confirmation modal with responsible-use messaging. Every other standard still applies. Enforced in the database. |
+| **Recap** | Personalized stats and habit consistency, plus a generated 1080×1920 share graphic (optional before/after photos). |
+| **Notifications** | Morning, workout, reading, unfinished-tasks and journal reminders, plus friend milestones. Local notifications while the app is open, and Web Push when it's closed. Includes iOS setup instructions. |
+| **PWA** | Installable on an iPhone home screen. Standalone display, service worker, offline page, maskable icons. |
+| **Account** | JSON data export and permanent account deletion (files included). |
+| **Demo mode** | Runs with **no backend**, using a fictional seeded squad stored only in your browser. Marked by a persistent orange **DEMO MODE · FICTIONAL DATA** banner. |
+
+### Security model
+- **Row Level Security on every table.** Logs, workouts, nutrition, journals, photos, rush passes and settings are owner-only. Group data is visible to members only.
+- **Weight, birthdate and targets** live in the owner-only `user_settings` table. Squad-mates see only `profiles` (name, username, avatar).
+- **Leaderboard stats** come from a `security definer` RPC that returns only aggregate, non-sensitive columns.
+- **Server-side validation** in Postgres triggers:
+  - Day completion is computed by the database, so clients can't fake it.
+  - No logging future days or days outside your 80.
+  - A workout's start time must fall on the logged day.
+  - Exercise entries are validated.
+  - Rush passes go through an RPC that checks dates, age and the 5-pass limit.
+  - Squad rules lock once the challenge starts.
+- **Private storage buckets.** Paths are `<user_id>/…`. Group-mates can read a progress photo only after it's explicitly shared.
+- **Invite codes** use 8 characters from `gen_random_bytes` with no ambiguous characters. Admins can regenerate them.
+- **The service-role key is used only in server route handlers** (`/api/account`, `/api/push/dispatch`) and never reaches the browser.
+
+---
+
+## Run locally
+
+Requires Node 20.9+.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd 80hard
+npm install
+cp .env.example .env.local      # leave Supabase vars blank for demo mode
+npm run dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+With no Supabase keys the app runs entirely in **demo mode**. Click **Explore the demo**.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Other scripts: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck`, `npm run vapid`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## Supabase setup (exact steps)
 
-To learn more about Next.js, take a look at the following resources:
+1. **Create a project** at <https://supabase.com/dashboard> (free plan). Pick a region near your users and save the database password.
+2. **Run the schema.** Dashboard → **SQL Editor** → **New query**. Paste the whole of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and click **Run**. This creates:
+   - all tables, triggers, RPCs and RLS policies;
+   - the storage buckets `avatars` (public), `progress-photos` (private) and `feed-media` (private), with their policies.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   *Using the CLI instead:* `npx supabase link --project-ref <ref>` then `npx supabase db push`.
+3. **Auth URLs.** **Authentication → URL Configuration**:
+   - **Site URL:** `http://localhost:3000` for now, then your Vercel URL later.
+   - **Redirect URLs:** add `http://localhost:3000/auth/callback` and `https://<your-app>.vercel.app/auth/callback`.
+4. **Email auth.** **Authentication → Providers → Email** is on by default. For faster local testing you can turn off **Confirm email**. Leave it on in production.
+5. **Copy keys.** **Project Settings → API** (or **API Keys**) into `.env.local`:
+   - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
+   - `anon` / publishable key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `service_role` / secret key → `SUPABASE_SERVICE_ROLE_KEY` (server only)
+6. Restart `npm run dev`. The app is now live: sign up, onboard, create a squad.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Optional: push reminders when the app is closed
+1. Generate keys with `npm run vapid`. Put the public key in `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and the private key in `VAPID_PRIVATE_KEY`, and set `VAPID_SUBJECT=mailto:you@…`.
+2. Set `CRON_SECRET` to a long random string (`openssl rand -hex 32`).
+3. Schedule an **hourly** call to the dispatcher. Supabase's free plan includes `pg_cron` and `pg_net`, so run this in the SQL Editor after deploying, replacing the URL and secret:
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+   select cron.schedule('80hard-push', '0 * * * *', $$
+     select net.http_post(
+       url := 'https://<your-app>.vercel.app/api/push/dispatch',
+       headers := '{"Authorization": "Bearer <CRON_SECRET>", "Content-Type": "application/json"}'::jsonb
+     );
+   $$);
+   ```
+   Each user's reminders fire in their own time zone, at most once per day per reminder. "Unfinished tasks" is skipped if the day is already locked in.
 
-## Deploy on Vercel
+> **iPhone notifications** need iOS 16.4+. Add 80 HARD to the Home Screen from Safari, open it from the icon, then go to **Me → Reminders → Enable**.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy to Vercel
+
+1. Push the project to GitHub:
+   ```bash
+   cd 80hard
+   git init && git add -A && git commit -m "80 HARD"
+   gh repo create 80hard --private --source=. --push     # or create it on github.com and push
+   ```
+2. Go to <https://vercel.com/new>, **import** the repo, and keep the framework preset as **Next.js**.
+3. Under **Environment Variables**, add everything from `.env.example`. Set `NEXT_PUBLIC_SITE_URL` to `https://<your-app>.vercel.app`.
+4. Click **Deploy**.
+5. Back in Supabase → **Authentication → URL Configuration**, set **Site URL** to your Vercel URL and confirm the `/auth/callback` redirect is listed.
+6. Optional: run the `pg_cron` SQL above for push reminders.
+
+CLI alternative:
+```bash
+npm i -g vercel
+vercel link
+vercel env add NEXT_PUBLIC_SUPABASE_URL      # repeat for each variable
+vercel --prod
+```
+
+**Install on iPhone:** open the URL in Safari → Share → **Add to Home Screen**.
+
+---
+
+## Project structure
+
+```
+supabase/migrations/0001_init.sql   schema, RLS, triggers, RPCs, storage policies
+src/proxy.ts                        Supabase session refresh (Next 16 "proxy", formerly middleware)
+src/app/
+  page.tsx                          landing
+  login, signup, onboarding, join/[code], diet, rules     public / pre-app pages
+  (app)/today|progress|feed|squad|squad/settings|me|recap  authenticated app (bottom nav shell)
+  api/export, api/account, api/push/dispatch, auth/callback   server routes
+  manifest.ts                       PWA manifest
+src/lib/
+  api/types.ts                      the Api interface used by every screen
+  api/supabase.ts                   live implementation (browser client + RLS)
+  api/demo.ts                       demo implementation (localStorage, fictional data)
+  challenge.ts                      rules engine: scoring, streaks, stats (mirrors SQL)
+  dates.ts                          time-zone-aware day math
+public/sw.js                        service worker (offline, notifications, push)
+```
+
+### Design decisions
+- **The database is the source of truth for scoring.** `daily_logs_compute()` evaluates every day server-side. `src/lib/challenge.ts` mirrors it for instant UI feedback and for demo mode.
+- **Days are calendar dates in each user's time zone** (`user_settings.timezone`), used by both the client and the database.
+- **Streaks:** consecutive fully completed days. Health-excused days pause a streak rather than breaking it. An unfinished "today" never resets it.
+- **"3 hours apart"** is measured between workout start times.
+- **Demo vs real data:** demo mode never talks to Supabase. Demo profiles carry `is_demo`, and the UI shows a permanent banner.
+
+*Not medical advice. Water, protein, creatine and training targets are adjustable; check with a professional before starting an intense program.*
