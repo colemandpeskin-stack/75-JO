@@ -895,3 +895,10 @@ create policy "storage: read group feed media" on storage.objects
   for select to authenticated using (
     bucket_id = 'feed-media'
     and public.shares_group(((storage.foldername(name))[1])::uuid));
+
+-- Table privileges. Newer Supabase projects no longer grant these automatically;
+-- RLS policies above still decide which rows each user can touch.
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
