@@ -6,7 +6,8 @@ import { useApp } from "@/components/app/app-provider";
 import { Card, Eyebrow } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
-import { Empty, FullPageSpinner, Spinner } from "@/components/ui/misc";
+import { Empty, FullPageSpinner, Segmented, Spinner } from "@/components/ui/misc";
+import { ChirpsPanel } from "@/components/chirps/chirps";
 import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { compressImage } from "@/lib/image";
@@ -40,6 +41,9 @@ export function FeedView() {
   const toast = useToast();
   const [posts, setPosts] = React.useState<Post[] | null>(null);
   const [urls, setUrls] = React.useState<Record<string, string>>({});
+  const [tab, setTab] = React.useState<"squad" | "chirps">(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "chirps" ? "chirps" : "squad",
+  );
 
   const load = React.useCallback(async () => {
     if (!me.group) return setPosts([]);
@@ -82,6 +86,21 @@ export function FeedView() {
         <Eyebrow>{me.group.name}</Eyebrow>
         <h1 className="font-display text-5xl font-black italic">Feed</h1>
       </header>
+      <Segmented
+        value={tab}
+        onChange={(v) => {
+          setTab(v);
+          window.history.replaceState(null, "", v === "chirps" ? "/feed?tab=chirps" : "/feed");
+        }}
+        options={[
+          { value: "squad", label: "Squad" },
+          { value: "chirps", label: "🐦 Chirps" },
+        ]}
+      />
+      {tab === "chirps" ? (
+        <ChirpsPanel />
+      ) : (
+        <>
       <Composer onPosted={load} />
       {posts.length === 0 ? (
         <Empty icon={<Sun className="size-7" />} title="Quiet in here" body="Be the first to post. Share a workout, a meal, or hype up your squad." />
@@ -89,6 +108,8 @@ export function FeedView() {
         posts.map((p) => <PostCard key={p.id} post={p} urls={urls} onChange={load} />)
       )}
       <p className="pb-4 text-center text-xs text-dim">Nothing is posted automatically. Journals, weight and photos stay private unless you share them.</p>
+        </>
+      )}
     </div>
   );
 }

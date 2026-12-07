@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, Send, Check, ChevronDown, Copy, Crown, Flame, Settings, Share2, Users, BookOpen, Dumbbell, CalendarCheck2 } from "lucide-react";
 import { useApp } from "./app-provider";
+import { ChirpLinkCard } from "@/components/chirps/chirps";
 import { Card, Eyebrow, SectionTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -151,6 +152,7 @@ export function SquadView() {
       <SquadPhotos />
 
       <InviteCard />
+      <ChirpLinkCard />
 
       <Card>
         <SectionTitle>Challenge</SectionTitle>

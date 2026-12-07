@@ -11,6 +11,7 @@ import type {
   Api,
   AppNotification,
   Challenge,
+  Chirp,
   Comment,
   DailyLog,
   DayStat,
@@ -63,6 +64,7 @@ interface DemoDB {
   comments: Omit<Comment, "author">[];
   reactions: { post_id: string; user_id: string; emoji: Reaction }[];
   notifications: AppNotification[];
+  chirps: Chirp[];
 }
 
 // deterministic PRNG so the demo looks the same on every load
@@ -175,6 +177,8 @@ function seed(): DemoDB {
     start_date: start,
     rush_dates: [addDays(start, 6), addDays(start, 20), addDays(start, 34), addDays(start, 48), addDays(start, 62)],
     disabled_tasks: [],
+    chirp_code: "CHIRP808",
+    chirps_enabled: true,
     created_at: new Date(Date.now() - 30 * 86400000).toISOString(),
   };
   const settings: Settings = {
@@ -216,6 +220,7 @@ function seed(): DemoDB {
     comments: [],
     reactions: [],
     notifications: [],
+    chirps: [],
   };
 
   const types: Workout["type"][] = ["lifting", "calisthenics", "lifting", "cycling", "lifting", "hockey", "yoga"];
@@ -330,7 +335,17 @@ function seed(): DemoDB {
     { id: uid(), post_id: p1, user_id: tyler, body: "Rain runs hit different. Respect.", created_at: hoursAgo(2.5) },
     { id: uid(), post_id: p3, user_id: maya, body: "That's the whole point. Proud of you 🙌", created_at: hoursAgo(19) },
   );
+  // fictional roasts from friends who aren't doing the challenge
+  for (const [author, body, target, h] of [
+    ["Big Steve (roommate)", "Bro ate a whole sleeve of Oreos at 2am last week and now he's 'animal-based' 💀", DEMO_USER_ID, 1.5],
+    ["Aunt Linda", "I give this group until day 30. Prove me wrong.", null, 6],
+    ["Marcus", "Jake ran in the rain for content. Admit it.", jake, 9],
+    ["Priya", "Tyler reading 10 pages a day is the biggest plot twist of 2026", tyler, 22],
+  ] as [string, string, string | null, number][]) {
+    db.chirps.push({ id: uid(), group_id: group.id, target_id: target, author_name: author, body, created_at: hoursAgo(h) });
+  }
   db.notifications.push(
+    { id: uid(), kind: "chirp", title: "Big Steve (roommate) chirped you 🐦", body: "Bro ate a whole sleeve of Oreos at 2am…", link: "/feed?tab=chirps", read: false, created_at: hoursAgo(1.5) },
     { id: uid(), kind: "milestone", title: "Maya Chen hit 21 locked-in days", body: "Send some encouragement.", link: "/feed", read: false, created_at: hoursAgo(14) },
     { id: uid(), kind: "reaction", title: "Jake Morrison reacted 🔥", body: "to your post", link: "/feed", read: false, created_at: hoursAgo(30) },
     { id: uid(), kind: "comment", title: "Sofia Ramirez commented", body: "Big lift! What's next, 245?", link: "/feed", read: true, created_at: hoursAgo(48) },
@@ -343,7 +358,15 @@ function load(): DemoDB {
   if (raw) {
     try {
       const db = JSON.parse(raw) as DemoDB;
-      if (db.version === 1) return db;
+      if (db.version === 1) {
+        // older saved demos predate chirps
+        db.chirps ??= [];
+        if (db.group) {
+          db.group.chirp_code ??= "CHIRP808";
+          db.group.chirps_enabled ??= true;
+        }
+        return db;
+      }
     } catch {
       /* reseed */
     }
@@ -425,7 +448,8 @@ export function createDemoApi(): Api {
       mutate((d) => {
         const g: Group = {
           id: uid(), name: input.name, avatar_url: null, invite_code: "DEMO" + Math.floor(1000 + Math.random() * 8999), admin_id: DEMO_USER_ID,
-          start_date: input.start_date, rush_dates: input.rush_dates ?? [], disabled_tasks: input.disabled_tasks ?? [], created_at: new Date().toISOString(),
+          start_date: input.start_date, rush_dates: input.rush_dates ?? [], disabled_tasks: input.disabled_tasks ?? [],
+          chirp_code: "CHIRP" + Math.floor(100 + Math.random() * 899), chirps_enabled: true, created_at: new Date().toISOString(),
         };
         d.group = g;
         d.members = [{ user_id: DEMO_USER_ID, role: "admin", joined_at: g.created_at }];
@@ -603,6 +627,43 @@ export function createDemoApi(): Api {
           id: uid(), group_id: input.group_id, user_id: DEMO_USER_ID, kind: input.kind, body: input.body, media_path: input.media_path ?? null,
           photo_id: input.photo_id ?? null, meta: input.meta ?? {}, created_at: new Date().toISOString(),
         });
+      }),
+    getChirps: () => read((d) => [...d.chirps].sort((a, b) => b.created_at.localeCompare(a.created_at))),
+    deleteChirp: (id) => mutate((d) => void (d.chirps = d.chirps.filter((c) => c.id !== id))),
+    chirpPreview: async (code) => {
+      const g = db.group;
+      if (!g || code.toUpperCase() !== g.chirp_code) return null;
+      const name = (id: string | null) => (id ? profile(id).display_name ?? null : null);
+      return {
+        name: g.name,
+        avatar_url: g.avatar_url,
+        enabled: g.chirps_enabled,
+        members: db.members.map((m) => ({ id: m.user_id, display_name: profile(m.user_id).display_name ?? "Member", avatar_url: profile(m.user_id).avatar_url })),
+        chirps: g.chirps_enabled
+          ? [...db.chirps]
+              .sort((a, b) => b.created_at.localeCompare(a.created_at))
+              .slice(0, 30)
+              .map((c) => ({ id: c.id, author_name: c.author_name, body: c.body, target_name: name(c.target_id), created_at: c.created_at }))
+          : [],
+      };
+    },
+    postChirp: (code, name, body, targetId) =>
+      mutate((d) => {
+        if (!d.group || code.toUpperCase() !== d.group.chirp_code) throw new Error("Chirp link not found (demo code: CHIRP808)");
+        if (!d.group.chirps_enabled) throw new Error("This squad has chirps turned off");
+        const n = name.trim(), b = body.trim();
+        if (n.length < 1 || n.length > 30) throw new Error("Name must be 1–30 characters");
+        if (b.length < 1 || b.length > 280) throw new Error("Chirp must be 1–280 characters");
+        d.chirps.push({ id: uid(), group_id: d.group.id, target_id: targetId, author_name: n, body: b, created_at: new Date().toISOString() });
+        if (!targetId || targetId === DEMO_USER_ID) {
+          d.notifications.unshift({ id: uid(), kind: "chirp", title: targetId ? `${n} chirped you 🐦` : `${n} chirped the squad 🐦`, body: b.slice(0, 140), link: "/feed?tab=chirps", read: false, created_at: new Date().toISOString() });
+        }
+      }),
+    regenerateChirpCode: () =>
+      mutate((d) => {
+        const code = "CHIRP" + Math.floor(100 + Math.random() * 899);
+        if (d.group) d.group.chirp_code = code;
+        return code;
       }),
     deletePost: (id) => mutate((d) => void (d.posts = d.posts.filter((p) => p.id !== id))),
     setReaction: (postId, emoji, on) =>

@@ -15,6 +15,7 @@ A mobile-first social fitness challenge for college students and friend groups. 
 | **Squads** | Private groups, 8-character invite codes, shareable `/join/CODE` links, admin roles, member management, rush dates, configurable lifestyle goals and custom goals (locked once the challenge starts). |
 | **Leaderboard** | Today / week / overall rankings on completion %, full days, current and longest streak, workouts, pages and today's status. **Never** ranks weight, physique or alcohol. |
 | **Feed** | Voluntary posts (workouts with exercises, day complete, PRs, meals, milestones, hype) with images, five reactions, comments, and notifications. Nothing is auto-posted. |
+| **Chirps** | Friends who *aren't* doing the challenge get a public chirp link (`/chirp/CODE`). No account needed: they roast the whole squad or one person, and it shows in **Feed → Chirps**, with a notification for whoever got chirped. The link can't be used to join. It's rate-limited, admins can delete any chirp or turn chirps off and reset the link, and members can delete chirps aimed at them. |
 | **Progress photos** | Private by default. Share an individual photo with your squad: it shows in the feed and in the **Squad progress** gallery. **Send to friends** opens the phone's share sheet (iMessage, Instagram…). Only your own photos can leave the squad. Starting vs latest side-by-side comparison and a chronological gallery. |
 | **Progress** | Interactive 80-day calendar (complete / partial / missed / today / upcoming / rush / health-excused). Tap a day to review or edit it. Charts for consistency, weight, workouts, protein, sleep and reading. |
 | **Rush passes** | 5 per person, designated rush dates only, 21+ only, confirmation modal with responsible-use messaging. Every other standard still applies. Enforced in the database. |
@@ -61,7 +62,7 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck`
 ## Supabase setup (exact steps)
 
 1. **Create a project** at <https://supabase.com/dashboard> (free plan). Pick a region near your users and save the database password.
-2. **Run the schema.** Dashboard → **SQL Editor** → **New query**. Paste the whole of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and click **Run**. This creates:
+2. **Run the schema.** Dashboard → **SQL Editor** → **New query**. Paste the whole of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and click **Run**. Then do the same with [`0002_chirps.sql`](supabase/migrations/0002_chirps.sql). This creates:
    - all tables, triggers, RPCs and RLS policies;
    - the storage buckets `avatars` (public), `progress-photos` (private) and `feed-media` (private), with their policies.
 

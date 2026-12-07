@@ -6,6 +6,8 @@ import type {
   Api,
   AppNotification,
   Challenge,
+  Chirp,
+  ChirpPreview,
   Comment,
   DailyLog,
   DayStat,
@@ -395,6 +397,21 @@ export function createSupabaseApi(): Api {
       must(await sb.from("comments").delete().eq("id", id));
     },
 
+    async getChirps(groupId) {
+      return must<Chirp[]>(await sb.from("chirps").select("*").eq("group_id", groupId).order("created_at", { ascending: false }).limit(100));
+    },
+    async deleteChirp(id) {
+      must(await sb.from("chirps").delete().eq("id", id));
+    },
+    async chirpPreview(code) {
+      return must<ChirpPreview | null>(await sb.rpc("chirp_preview", { p_code: code }));
+    },
+    async postChirp(code, name, body, targetId) {
+      must(await sb.rpc("post_chirp", { p_code: code, p_name: name, p_body: body, p_target: targetId }));
+    },
+    async regenerateChirpCode(groupId) {
+      return must<string>(await sb.rpc("regenerate_chirp_code", { gid: groupId }));
+    },
     async getNotifications() {
       const id = await me();
       return must<AppNotification[]>(

@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Camera, Crown, Lock, LogOut, Plus, RefreshCw, Trash2, UserMinus, X } from "lucide-react";
+import { ArrowLeft, Bird, Camera, Crown, Lock, LogOut, Plus, RefreshCw, Trash2, UserMinus, X } from "lucide-react";
 import { useApp } from "./app-provider";
 import { InviteCard } from "./squad-view";
 import { Card, SectionTitle } from "@/components/ui/card";
@@ -128,6 +128,31 @@ export function SquadSettings() {
         <Button variant="ghost" size="sm" loading={busy === "code"} onClick={() => confirm("Old invite links will stop working. Continue?") && run("code", async () => void (await api.regenerateInvite(g.id)), "New invite code created")}>
           <RefreshCw /> Regenerate invite code
         </Button>
+      )}
+
+      {isAdmin && (
+        <Card className="space-y-3">
+          <SectionTitle action={<Bird className="size-5 text-flame" />}>Chirps</SectionTitle>
+          <label className="flex items-center justify-between gap-4">
+            <span>
+              <span className="block font-medium">Allow chirps</span>
+              <span className="block text-sm text-muted">Friends outside the squad can roast you through the chirp link.</span>
+            </span>
+            <Switch
+              checked={g.chirps_enabled}
+              disabled={busy === "chirps"}
+              onCheckedChange={(on) => run("chirps", () => api.updateGroup(g.id, { chirps_enabled: on }), on ? "Chirps on — let them cook" : "Chirps turned off")}
+            />
+          </label>
+          <Button
+            variant="ghost"
+            size="sm"
+            loading={busy === "chirpcode"}
+            onClick={() => confirm("The old chirp link will stop working. Continue?") && run("chirpcode", async () => void (await api.regenerateChirpCode(g.id)), "New chirp link created")}
+          >
+            <RefreshCw /> Reset chirp link
+          </Button>
+        </Card>
       )}
 
       <Card className="space-y-4">

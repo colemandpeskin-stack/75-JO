@@ -51,7 +51,27 @@ export interface Group {
   start_date: string;
   rush_dates: string[];
   disabled_tasks: LifestyleKey[];
+  chirp_code: string;
+  chirps_enabled: boolean;
   created_at: string;
+}
+
+/** A roast from a friend outside the challenge, posted through the squad's chirp link. */
+export interface Chirp {
+  id: string;
+  group_id: string;
+  target_id: string | null;
+  author_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface ChirpPreview {
+  name: string;
+  avatar_url: string | null;
+  enabled: boolean;
+  members: { id: string; display_name: string; avatar_url: string | null }[];
+  chirps: { id: string; author_name: string; body: string; target_name: string | null; created_at: string }[];
 }
 
 export interface GroupPreview {
@@ -298,7 +318,7 @@ export interface Api {
   createGroup(input: CreateGroupInput): Promise<Group>;
   previewGroup(code: string): Promise<GroupPreview | null>;
   joinGroup(code: string, myStart?: string | null): Promise<string>;
-  updateGroup(id: string, patch: Partial<Pick<Group, "name" | "avatar_url" | "start_date" | "rush_dates" | "disabled_tasks">>): Promise<void>;
+  updateGroup(id: string, patch: Partial<Pick<Group, "name" | "avatar_url" | "start_date" | "rush_dates" | "disabled_tasks" | "chirps_enabled">>): Promise<void>;
   uploadGroupAvatar(groupId: string, file: Blob): Promise<string>;
   regenerateInvite(groupId: string): Promise<string>;
   getMembers(groupId: string): Promise<Member[]>;
@@ -339,6 +359,14 @@ export interface Api {
   getComments(postId: string): Promise<Comment[]>;
   addComment(postId: string, body: string): Promise<void>;
   deleteComment(id: string): Promise<void>;
+
+  getChirps(groupId: string): Promise<Chirp[]>;
+  deleteChirp(id: string): Promise<void>;
+  /** Public: works without an account. */
+  chirpPreview(code: string): Promise<ChirpPreview | null>;
+  /** Public: works without an account. */
+  postChirp(code: string, name: string, body: string, targetId: string | null): Promise<void>;
+  regenerateChirpCode(groupId: string): Promise<string>;
   // notifications
   getNotifications(): Promise<AppNotification[]>;
   markNotificationsRead(): Promise<void>;
