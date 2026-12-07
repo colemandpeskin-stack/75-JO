@@ -14,11 +14,14 @@ create or replace function public.gen_invite_code()
 returns text language plpgsql volatile as $$
 declare
   alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- no 0/O/1/I
-  bytes bytea := gen_random_bytes(8);
+  -- gen_random_uuid() is built into Postgres (no extension/search_path needed).
+  -- Skip bytes 6-9, which carry the UUID version/variant bits.
+  bytes bytea := uuid_send(gen_random_uuid());
+  idx constant int[] := array[0,1,2,3,4,5,10,11];
   code text := '';
   i int;
 begin
-  for i in 0..7 loop
+  foreach i in array idx loop
     code := code || substr(alphabet, (get_byte(bytes, i) % 32) + 1, 1);
   end loop;
   return code;
