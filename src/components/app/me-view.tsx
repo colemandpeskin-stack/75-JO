@@ -212,7 +212,7 @@ export function MeView() {
       >
         <LogOut /> {api.mode === "demo" ? "Exit demo" : "Sign out"}
       </Button>
-      <p className="pb-6 text-center text-xs text-dim">80 HARD · The Generational Lock-In</p>
+      <p className="pb-6 text-center text-xs text-dim">75 JO · The Generational Lock-In</p>
     </div>
   );
 }
@@ -229,7 +229,7 @@ function NotificationSettings() {
 
   async function enable() {
     try {
-      if (!notificationsSupported()) throw new Error(isIos() ? "Add 80 HARD to your Home Screen first, then enable notifications from the installed app." : "This browser doesn't support notifications.");
+      if (!notificationsSupported()) throw new Error(isIos() ? "Add 75 JO to your Home Screen first, then enable notifications from the installed app." : "This browser doesn't support notifications.");
       const p = await Notification.requestPermission();
       setPerm(p);
       if (p !== "granted") throw new Error("Notifications are blocked. Enable them in your browser or iOS Settings.");
@@ -263,7 +263,7 @@ function NotificationSettings() {
         <div className="rounded-2xl border border-volt/30 bg-volt/5 p-4">
           <p className="text-sm font-semibold">Turn on notifications</p>
           <p className="mt-1 text-xs text-muted">
-            {perm === "denied" ? "Notifications are blocked — re-enable them in your browser or iOS Settings → Notifications → 80 HARD." : "Optional nudges for workouts, reading, journaling and squad milestones."}
+            {perm === "denied" ? "Notifications are blocked — re-enable them in your browser or iOS Settings → Notifications → 75 JO." : "Optional nudges for workouts, reading, journaling and squad milestones."}
           </p>
           {perm !== "denied" && (
             <Button size="sm" className="mt-3" onClick={enable}>
@@ -296,10 +296,10 @@ function NotificationSettings() {
         <summary className="cursor-pointer font-semibold">iPhone setup</summary>
         <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted">
           <li>Requires iOS 16.4 or later.</li>
-          <li>Open 80 HARD in Safari, tap Share, then “Add to Home Screen”.</li>
-          <li>Launch 80 HARD from your Home Screen icon (not Safari).</li>
+          <li>Open 75 JO in Safari, tap Share, then “Add to Home Screen”.</li>
+          <li>Launch 75 JO from your Home Screen icon (not Safari).</li>
           <li>Come back here and tap Enable, then Allow.</li>
-          <li>Manage later in iOS Settings → Notifications → 80 HARD.</li>
+          <li>Manage later in iOS Settings → Notifications → 75 JO.</li>
         </ol>
       </details>
     </Card>
@@ -318,7 +318,7 @@ function InstallCard() {
     <Card className="flex gap-4">
       <Smartphone className="size-8 shrink-0 text-volt" />
       <div className="text-sm">
-        <p className="font-semibold">Install 80 HARD</p>
+        <p className="font-semibold">Install 75 JO</p>
         {ios ? (
           <p className="mt-1 text-muted">
             In Safari tap <Share className="inline size-4" /> Share → <PlusSquare className="inline size-4" /> Add to Home Screen. It opens full-screen like a native app.

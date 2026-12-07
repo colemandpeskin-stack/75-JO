@@ -52,7 +52,7 @@ export function JoinView({ code }: { code: string }) {
   return (
     <div className="pt-safe relative mx-auto flex min-h-dvh max-w-sm flex-col px-6 py-10">
       <Link href="/" className="font-display text-3xl font-black">
-        80<span className="text-volt">HARD</span>
+        75 <span className="text-volt">JO</span>
       </Link>
       <div className="my-auto py-10 text-center">
         {state === "loading" && <Spinner className="mx-auto" />}

@@ -14,7 +14,7 @@ export function PublicPage({ eyebrow, title, children }: { eyebrow: string; titl
           <ArrowLeft className="size-5" /> Back
         </button>
         <span className="font-display text-xl font-black">
-          80<span className="text-volt">HARD</span>
+          75 <span className="text-volt">JO</span>
         </span>
       </div>
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-volt">{eyebrow}</p>

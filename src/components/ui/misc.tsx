@@ -10,7 +10,7 @@ export function FullPageSpinner({ label }: { label?: string }) {
     <div className="grid min-h-[60dvh] place-items-center">
       <div className="flex flex-col items-center gap-3">
         <div className="font-display text-3xl font-black tracking-tight">
-          80<span className="text-volt">HARD</span>
+          75 <span className="text-volt">JO</span>
         </div>
         <Spinner />
         {label && <p className="text-xs text-muted">{label}</p>}

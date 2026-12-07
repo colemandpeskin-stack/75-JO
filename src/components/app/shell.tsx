@@ -27,7 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-bg px-5 py-8 lg:flex">
         <Link href="/today" className="font-display text-3xl font-black tracking-tight">
-          80<span className="text-volt">HARD</span>
+          75 <span className="text-volt">JO</span>
         </Link>
         <p className="mt-1 text-xs text-muted">The Generational Lock-In.</p>
         <nav className="mt-10 flex flex-col gap-1">

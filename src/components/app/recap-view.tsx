@@ -100,7 +100,7 @@ export function RecapView() {
     try {
       const file = new File([img.blob], "80hard-recap.png", { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: "My 80 HARD recap" });
+        await navigator.share({ files: [file], title: "My 75 JO recap" });
       } else {
         download();
       }

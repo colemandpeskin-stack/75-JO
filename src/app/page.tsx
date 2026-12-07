@@ -28,7 +28,7 @@ export default function Landing() {
       />
       <header className="pt-safe relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <span className="font-display text-2xl font-black tracking-tight">
-          80<span className="text-volt">HARD</span>
+          75 <span className="text-volt">JO</span>
         </span>
         <div className="flex items-center gap-2">
           <Link href="/login" className="rounded-full px-4 py-2 text-sm font-semibold text-muted hover:text-fg">
@@ -111,7 +111,7 @@ export default function Landing() {
 
       <footer className="pb-safe relative z-10 border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-8 text-xs text-muted sm:flex-row sm:justify-between">
-          <span>© {new Date().getFullYear()} 80 HARD. Not medical advice — check with a professional before starting.</span>
+          <span>© {new Date().getFullYear()} 75 JO. Not medical advice — check with a professional before starting.</span>
           <span className="flex gap-4">
             <Link href="/rules">Rules</Link>
             <Link href="/diet">Diet guide</Link>

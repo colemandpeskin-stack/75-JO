@@ -201,7 +201,7 @@ export function InviteCard() {
   const url = typeof window !== "undefined" ? `${window.location.origin}/join/${me.group.invite_code}` : "";
 
   async function share() {
-    const data = { title: `Join ${me.group!.name} on 80 HARD`, text: `80 days. No days off. Lock in with us — code ${me.group!.invite_code}`, url };
+    const data = { title: `Join ${me.group!.name} on 75 JO`, text: `80 days. No days off. Lock in with us — code ${me.group!.invite_code}`, url };
     if (navigator.share) {
       try {
         await navigator.share(data);
@@ -347,7 +347,7 @@ function SquadPhotos() {
                 <Link href="/feed">React in feed</Link>
               </Button>
               {/* only your own photos can leave the squad */}
-              {open.user_id === session.userId && <Button onClick={() => sendImage(urls[open.photo_path!]!, "80hard-progress.jpg", `${open.author.display_name} on 80 HARD 🔥`)}>
+              {open.user_id === session.userId && <Button onClick={() => sendImage(urls[open.photo_path!]!, "80hard-progress.jpg", `${open.author.display_name} on 75 JO 🔥`)}>
                 <Send /> Send
               </Button>}
             </div>

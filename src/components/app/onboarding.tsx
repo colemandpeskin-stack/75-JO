@@ -165,7 +165,7 @@ export function Onboarding() {
           </button>
         ) : (
           <span className="font-display text-xl font-black">
-            80<span className="text-volt">HARD</span>
+            75 <span className="text-volt">JO</span>
           </span>
         )}
         <div className="flex flex-1 gap-1.5">

@@ -15,10 +15,10 @@ const display = Barlow_Condensed({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-  title: { default: "80 HARD — The Generational Lock-In", template: "%s · 80 HARD" },
+  title: { default: "75 JO — The Generational Lock-In", template: "%s · 75 JO" },
   description: "An 80-day social fitness challenge for you and your friends. Two workouts, clean eating, reading, water, and accountability — together.",
-  applicationName: "80 HARD",
-  appleWebApp: { capable: true, title: "80 HARD", statusBarStyle: "black-translucent" },
+  applicationName: "75 JO",
+  appleWebApp: { capable: true, title: "75 JO", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: {
     icon: [
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
   openGraph: {
-    title: "80 HARD — The Generational Lock-In",
+    title: "75 JO — The Generational Lock-In",
     description: "80 days. Two workouts. Zero excuses. Lock in with your friends.",
     images: ["/icons/og.png"],
   },

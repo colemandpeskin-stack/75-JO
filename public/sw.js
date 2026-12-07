@@ -1,4 +1,4 @@
-/* 80 HARD service worker: offline shell, notifications, web push. */
+/* 75 JO service worker: offline shell, notifications, web push. */
 const VERSION = "v1";
 const SHELL = `lockin-shell-${VERSION}`;
 const ASSETS = `lockin-assets-${VERSION}`;
@@ -45,7 +45,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "80 HARD", body: "Time to lock in.", url: "/today" };
+  let data = { title: "75 JO", body: "Time to lock in.", url: "/today" };
   try {
     data = { ...data, ...event.data.json() };
   } catch (_) {}

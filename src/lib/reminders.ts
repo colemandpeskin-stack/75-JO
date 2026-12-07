@@ -13,7 +13,7 @@ export const REMINDER_COPY: Record<ReminderKey, { title: string; body: string }>
   morning: { title: "Rise and lock in", body: "Make the bed, start your water, and stay off social for 30 minutes." },
   workout: { title: "Workout check", body: "Two 45s, one outside, 3 hours apart. Where are you at?" },
   reading: { title: "10 pages", body: "Nonfiction. Real pages. Knock it out now." },
-  unfinished: { title: "Your day isn't locked in yet", body: "Open 80 HARD and close it out." },
+  unfinished: { title: "Your day isn't locked in yet", body: "Open 75 JO and close it out." },
   journal: { title: "Journal time", body: "A few honest lines before bed." },
   milestones: { title: "Squad update", body: "Someone in your squad just hit a milestone." },
 };

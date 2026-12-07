@@ -167,7 +167,7 @@ function PhotoDialog({ photo, url, onClose, onChanged, canShare, day }: { photo:
             </Button>
           )}
           {url && (
-            <Button variant="secondary" className="w-full" disabled={busy} onClick={() => sendImage(url, `80hard-day-${day}.jpg`, `Day ${day} of 80 HARD 💪`).catch((e) => toast(errorMessage(e), "error"))}>
+            <Button variant="secondary" className="w-full" disabled={busy} onClick={() => sendImage(url, `80hard-day-${day}.jpg`, `Day ${day} of 75 JO 💪`).catch((e) => toast(errorMessage(e), "error"))}>
               <Send /> Send to friends
             </Button>
           )}

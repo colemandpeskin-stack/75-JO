@@ -64,10 +64,10 @@ export async function renderRecap(d: RecapData): Promise<Blob> {
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#f5f5f4";
   ctx.font = F(900, 64, true);
-  ctx.fillText("80", pad, 150);
-  const w80 = ctx.measureText("80").width;
+  ctx.fillText("75 ", pad, 150);
+  const w80 = ctx.measureText("75 ").width;
   ctx.fillStyle = "#2cf58b";
-  ctx.fillText("HARD", pad + w80 + 6, 150);
+  ctx.fillText("JO", pad + w80 + 6, 150);
   ctx.fillStyle = "#8f8f8f";
   ctx.font = F(600, 26, false, sans);
   ctx.textAlign = "right";
@@ -171,7 +171,7 @@ export async function renderRecap(d: RecapData): Promise<Blob> {
   ctx.fillText(d.squad ? `with ${d.squad}` : "80 days. No days off.", pad, H - 90);
   ctx.textAlign = "right";
   ctx.fillStyle = "#2cf58b";
-  ctx.fillText("#80HARD", W - pad, H - 90);
+  ctx.fillText("#75JO", W - pad, H - 90);
 
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not render graphic"))), "image/png"));
 }
