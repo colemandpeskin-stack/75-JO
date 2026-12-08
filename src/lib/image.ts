@@ -2,7 +2,7 @@
 
 /** Resize + re-encode an image client-side before upload (JPEG, max edge px). */
 export async function compressImage(file: Blob, maxEdge = 1600, quality = 0.82): Promise<Blob> {
-  if (!file.type.startsWith("image/")) throw new Error("Please choose an image file");
+  if (file.type && !file.type.startsWith("image/")) throw new Error("Please choose an image file");
   let bitmap: ImageBitmap | HTMLImageElement;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -24,7 +24,9 @@ export async function compressImage(file: Blob, maxEdge = 1600, quality = 0.82):
   if (!ctx) return file;
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", quality));
-  return blob ?? file;
+  if (blob) return blob;
+  if (/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  throw new Error("That photo format isn't supported. Try a JPG or PNG.");
 }
 
 export function blobToDataUrl(blob: Blob): Promise<string> {

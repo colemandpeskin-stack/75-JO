@@ -2,6 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Award, Dumbbell, Flame, ImagePlus, MessageCircle, Megaphone, PartyPopper, Send, Sun, Trash2, Trophy, Utensils, X, Camera } from "lucide-react";
+import { haptic } from "@/components/ui/motion";
 import { useApp } from "@/components/app/app-provider";
 import { Card, Eyebrow } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -114,7 +115,7 @@ export function FeedView() {
   );
 }
 
-function Composer({ onPosted }: { onPosted: () => void }) {
+function Composer({ onPosted }: { onPosted: () => void | Promise<void> }) {
   const { api, me } = useApp();
   const toast = useToast();
   const [kind, setKind] = React.useState<PostKind>("text");
@@ -131,15 +132,25 @@ function Composer({ onPosted }: { onPosted: () => void }) {
   }, [file]);
 
   async function post() {
-    if (!body.trim() && !file) return;
+    if ((!body.trim() && !file) || busy) return;
+    if (!me.group) return toast("Join a squad first", "error");
     setBusy(true);
     try {
-      const media_path = file ? await api.uploadMedia(await compressImage(file, 1400)) : null;
-      await api.createPost({ group_id: me.group!.id, kind, body: body.trim(), media_path });
+      let media_path: string | null = null;
+      if (file) {
+        try {
+          media_path = await api.uploadMedia(await compressImage(file, 1400));
+        } catch (e) {
+          throw new Error(`Couldn't upload that photo: ${errorMessage(e)}`);
+        }
+      }
+      await api.createPost({ group_id: me.group.id, kind, body: body.trim().slice(0, 1000), media_path });
       setBody("");
       setFile(null);
       setKind("text");
-      onPosted();
+      haptic(15);
+      toast("Posted to the squad 🔥");
+      await onPosted();
     } catch (e) {
       toast(errorMessage(e), "error");
     } finally {
@@ -177,7 +188,15 @@ function Composer({ onPosted }: { onPosted: () => void }) {
       <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
         <label className="flex cursor-pointer items-center gap-2 text-sm text-muted hover:text-fg">
           <ImagePlus className="size-5" /> Photo
-          <input type="file" accept="image/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              e.target.value = "";
+            }}
+          />
         </label>
         <Button size="sm" onClick={post} loading={busy} disabled={!body.trim() && !file}>
           <Send /> Post

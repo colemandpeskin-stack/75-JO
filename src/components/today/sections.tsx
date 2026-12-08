@@ -190,18 +190,25 @@ function WorkoutDialog({
       if (photo) photo_path = await api.uploadMedia(await compressImage(photo, 1400));
       const cleaned = exercises.filter((e) => e.name.trim()).map((e) => ({ ...e, name: e.name.trim() }));
       await api.addWorkout({ log_date: date, type, duration_min: duration, outdoor, started_at: started, modified, notes: notes.trim() || null, photo_path, exercises: cleaned });
+      // the workout is saved now; a failed share shouldn't make you log it twice
+      let shareError: string | null = null;
       if (share && me.group) {
-        await api.createPost({
-          group_id: me.group.id,
-          kind: "workout",
-          body: notes.trim() || `${duration} min ${type}${outdoor ? " outside" : ""}.`,
-          media_path: photo_path,
-          meta: { type, duration, outdoor, exercises: exercises.filter((e) => e.name.trim()) },
-        });
+        try {
+          await api.createPost({
+            group_id: me.group.id,
+            kind: "workout",
+            body: (notes.trim() || `${duration} min ${type}${outdoor ? " outside" : ""}.`).slice(0, 1000),
+            media_path: photo_path,
+            meta: { type, duration, outdoor, exercises: cleaned },
+          });
+        } catch (e) {
+          shareError = errorMessage(e);
+        }
       }
       await onSaved();
       onOpenChange(false);
-      toast(duration >= MIN_WORKOUT ? "Workout logged 💪" : `Logged — sessions need ${MIN_WORKOUT}+ min to count`);
+      if (shareError) toast(`Workout saved, but sharing failed: ${shareError}`, "error");
+      else toast(duration >= MIN_WORKOUT ? (share && me.group ? "Workout logged & shared 💪" : "Workout logged 💪") : `Logged — sessions need ${MIN_WORKOUT}+ min to count`);
     } catch (e) {
       toast(errorMessage(e), "error");
     } finally {
