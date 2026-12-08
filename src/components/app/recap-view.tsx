@@ -54,6 +54,7 @@ export function RecapView() {
         habits: [
           { label: "Diet", pct: pct((l) => l.diet_ok) },
           { label: "Two workouts", pct: pct((l) => l.workout_count >= 2) },
+          { label: "Productive hour", pct: pct((l) => (l.study_min ?? 0) >= 60) },
           { label: "Water", pct: pct((l) => l.water_oz >= s.water_target_oz) },
           { label: "Reading", pct: pct((l) => l.pages_read >= s.pages_target) },
           { label: "Protein", pct: pct((l) => l.protein_g >= s.protein_target) },

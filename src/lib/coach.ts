@@ -1,6 +1,6 @@
 // Coach: split generator, weight suggestions and training insights.
 // Pure functions, rule-based and deterministic, so it works offline and
-// costs nothing. Built for 2-a-days: every day has an outdoor/conditioning
+// costs nothing. Built for the daily 45-min lift (cardio is the second session): every day has a
 // session; lifting days add a strength session.
 
 import { addDays, diffDays } from "./dates";
@@ -265,7 +265,7 @@ export function generateSplit(prefs: SplitPrefs): { name: string; days: SplitDay
     });
 
     const tuned = light ? exercises.map((e) => ({ ...e, sets: Math.max(2, e.sets - 1) })) : exercises;
-    return { name: entry.name, focus: `${entry.focus} + an outdoor session`, exercises: tuned };
+    return { name: entry.name, focus: `${entry.focus} + 45 min cardio`, exercises: tuned };
   });
 
   return { name: SPLIT_NAMES[prefs.style], days };

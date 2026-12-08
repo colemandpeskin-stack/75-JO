@@ -22,7 +22,7 @@ export default function RulesPage() {
         ))}
       </ol>
       <p className="mt-3 text-sm text-muted">
-        The ten checks: diet, workout #1, workout #2, one outdoors, no booze/smoking/nicotine, water, reading (with a page photo), progress photo, protein, journal. See the{" "}
+        The ten checks: diet, 45-min lift, 45-min cardio, no booze/smoking/nicotine, water, reading (with a page photo), 1 hour of productive work, progress photo, protein, journal. See the{" "}
         <Link href="/diet" className="text-fg underline underline-offset-4">diet guide</Link>.
       </p>
 

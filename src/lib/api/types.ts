@@ -136,6 +136,8 @@ export interface DailyLog {
   diet_ok: boolean;
   water_oz: number;
   pages_read: number;
+  /** Minutes of focused studying or work. */
+  study_min: number;
   sleep_hours: number | null;
   creatine: boolean;
   bed_made: boolean;
@@ -168,6 +170,7 @@ export type LogPatch = Partial<
     | "diet_ok"
     | "water_oz"
     | "pages_read"
+    | "study_min"
     | "sleep_hours"
     | "creatine"
     | "bed_made"
@@ -183,6 +186,7 @@ export type LogPatch = Partial<
 
 export const WORKOUT_TYPES = [
   "lifting",
+  "cardio",
   "running",
   "walking",
   "hockey",

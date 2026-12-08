@@ -1,6 +1,6 @@
 # 80 HARD — The Generational Lock-In
 
-A mobile-first social fitness challenge for college students and friend groups. Eighty consecutive days of two workouts, a modified animal-based diet, water, reading, protein, progress photos and nightly journaling, with squads, leaderboards, a feed and rush passes.
+A mobile-first social fitness challenge for college students and friend groups. Eighty consecutive days of a 45-minute lift and 45 minutes of cardio, an hour of productive work, a modified animal-based diet, water, reading, protein, progress photos and nightly journaling, with squads, leaderboards, a feed and rush passes.
 
 **Stack:** Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · shadcn-style UI (Radix) · Supabase (Auth, Postgres + RLS, Storage) · Recharts · Web Push · PWA · Vercel. Every service runs on a free tier.
 
@@ -11,11 +11,11 @@ A mobile-first social fitness challenge for college students and friend groups. 
 | Area | What's included |
 |---|---|
 | **Daily tracking** | Auto-saving checklist: 10 core standards plus lifestyle goals. Water, protein (meal entries), reading and sleep trackers, private weight, progress photos, journal with prompts and a discipline score. You can edit any past day. |
-| **Workouts** | 12 categories, duration, indoor/outdoor, start time, notes, optional photo, health-modification flag. **Exercise log with sets × reps × weight**, volume, and a **Personal Records** board. Checks for two 45-minute sessions, one outdoors, start times 3 h apart. |
+| **Workouts** | 13 categories (lift or cardio), duration, start time, notes, optional photo, health-modification flag. **Exercise log with sets × reps × weight**, volume, and a **Personal Records** board. Checks for a 45-minute lift and a 45-minute cardio session, any time of day. |
 | **Squads** | Private groups, 8-character invite codes, shareable `/join/CODE` links, admin roles, member management, rush dates, configurable lifestyle goals and custom goals (locked once the challenge starts). |
 | **Leaderboard** | Today / week / overall rankings on completion %, full days, current and longest streak, workouts, pages and today's status. **Never** ranks weight, physique or alcohol. |
 | **Feed** | Voluntary posts (workouts with exercises, day complete, PRs, meals, milestones, hype) with images, five reactions, comments, and notifications. Nothing is auto-posted. |
-| **Coach** | Split builder: pick lifting days, goal, experience, equipment, session length and focus areas, and it builds a 7-day rotation for 2-a-days. Edit it, or type in your own. **Today** shows the planned session with suggested weights (progressive overload from your logged lifts) and a one-tap **Start this workout** that pre-fills the logger. Coach notes flag PRs, stalls and overdue muscle groups, with weekly sets per muscle. **Lifts** shows every exercise's history with an estimated-max trend. Rule-based, so it works offline and costs nothing. |
+| **Coach** | Split builder: pick lifting days, goal, experience, equipment, session length and focus areas, and it builds a 7-day lifting rotation. Edit it, or type in your own. **Today** shows the planned session with suggested weights (progressive overload from your logged lifts) and a one-tap **Start this workout** that pre-fills the logger. Coach notes flag PRs, stalls and overdue muscle groups, with weekly sets per muscle. **Lifts** shows every exercise's history with an estimated-max trend. Rule-based, so it works offline and costs nothing. |
 | **Chirps** | Friends who *aren't* doing the challenge get a public chirp link (`/chirp/CODE`). No account needed: they roast the whole squad or one person, and it shows in **Feed → Chirps**, with a notification for whoever got chirped. The link can't be used to join. It's rate-limited, admins can delete any chirp or turn chirps off and reset the link, and members can delete chirps aimed at them. |
 | **Progress photos** | Private by default. Share an individual photo with your squad: it shows in the feed and in the **Squad progress** gallery. **Send to friends** opens the phone's share sheet (iMessage, Instagram…). Only your own photos can leave the squad. Starting vs latest side-by-side comparison and a chronological gallery. |
 | **Progress** | Interactive 80-day calendar (complete / partial / missed / today / upcoming / rush / health-excused). Tap a day to review or edit it. Charts for consistency, weight, workouts, protein, sleep and reading. |
@@ -63,7 +63,7 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck`
 ## Supabase setup (exact steps)
 
 1. **Create a project** at <https://supabase.com/dashboard> (free plan). Pick a region near your users and save the database password.
-2. **Run the schema.** Dashboard → **SQL Editor** → **New query**. Paste the whole of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and click **Run**. Then do the same with [`0002_chirps.sql`](supabase/migrations/0002_chirps.sql) and [`0003_rules_proofs_coach.sql`](supabase/migrations/0003_rules_proofs_coach.sql). This creates:
+2. **Run the schema.** Dashboard → **SQL Editor** → **New query**. Paste the whole of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and click **Run**. Then do the same with [`0002_chirps.sql`](supabase/migrations/0002_chirps.sql) , [`0003_rules_proofs_coach.sql`](supabase/migrations/0003_rules_proofs_coach.sql) and [`0004_lift_cardio_study.sql`](supabase/migrations/0004_lift_cardio_study.sql). This creates:
    - all tables, triggers, RPCs and RLS policies;
    - the storage buckets `avatars` (public), `progress-photos` (private) and `feed-media` (private), with their policies.
 

@@ -1,12 +1,12 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { BookOpen, Droplets, Dumbbell, Beef, HeartPulse, Moon, Sparkles, Camera, NotebookPen, Check, X } from "lucide-react";
+import { BookOpen, Droplets, Dumbbell, Beef, HeartPulse, Brain, Moon, Sparkles, Camera, NotebookPen, Check, X } from "lucide-react";
 import { useApp } from "@/components/app/app-provider";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { CHALLENGE_DAYS, dayState, type DayState } from "@/lib/challenge";
+import { CHALLENGE_DAYS, STUDY_TARGET, dayState, workoutChecks, type DayState } from "@/lib/challenge";
 import { addDays, formatLong } from "@/lib/dates";
 import type { DailyLog, Workout } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -80,12 +80,15 @@ function DaySheet({ date, onClose, log, workouts, start }: { date: string | null
   if (!date) return null;
   const n = Math.round((Date.parse(date) - Date.parse(start)) / 86400000) + 1;
   const s = me.settings;
+  const wc = workoutChecks(workouts);
   const rows = [
     { icon: Check, label: "Diet", value: log?.diet_ok ? "Clean" : "Not logged", ok: !!log?.diet_ok },
-    { icon: Dumbbell, label: "Workouts", value: `${workouts.length} · ${log?.workout_minutes ?? 0} min`, ok: workouts.filter((w) => w.duration_min >= 45).length >= 2 },
+    { icon: Dumbbell, label: "Lift", value: wc.lift ? "45+ min" : "Missing", ok: wc.lift },
+    { icon: HeartPulse, label: "Cardio", value: wc.cardio ? "45+ min" : "Missing", ok: wc.cardio },
     { icon: Droplets, label: "Water", value: `${log?.water_oz ?? 0} / ${s.water_target_oz} oz`, ok: (log?.water_oz ?? 0) >= s.water_target_oz },
     { icon: Beef, label: "Protein", value: `${log?.protein_g ?? 0} / ${s.protein_target} g`, ok: (log?.protein_g ?? 0) >= s.protein_target },
     { icon: BookOpen, label: "Reading", value: `${log?.pages_read ?? 0} pages`, ok: (log?.pages_read ?? 0) >= s.pages_target },
+    { icon: Brain, label: "Productive work", value: `${log?.study_min ?? 0} / ${STUDY_TARGET} min`, ok: (log?.study_min ?? 0) >= STUDY_TARGET },
     { icon: Camera, label: "Photo", value: log?.has_photo ? "Taken" : "Missing", ok: !!log?.has_photo },
     { icon: NotebookPen, label: "Journal", value: log?.has_journal ? "Written" : "Missing", ok: !!log?.has_journal },
     { icon: Moon, label: "Sleep", value: log?.sleep_hours != null ? `${log.sleep_hours} h` : "–", ok: (log?.sleep_hours ?? 0) >= s.sleep_target },

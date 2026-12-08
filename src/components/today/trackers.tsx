@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { BookOpen, Camera, Check, ChevronRight, Droplets, Minus, Moon, Plus, Scale, Trash2, Beef } from "lucide-react";
+import { BookOpen, Camera, Check, ChevronRight, Droplets, Minus, Moon, Plus, Scale, Trash2, Beef, Brain, Play, Square } from "lucide-react";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Bar } from "@/components/ui/ring";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/misc";
 import { CountUp, haptic } from "@/components/ui/motion";
 import { useApp } from "@/components/app/app-provider";
-import type { TaskStatus } from "@/lib/challenge";
+import { STUDY_TARGET, type TaskStatus } from "@/lib/challenge";
 import type { LogPatch } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
 import type { DayData } from "./use-day";
@@ -335,6 +335,105 @@ export function ReadingCard({ day, readOnly }: { day: DayData; readOnly?: boolea
       )}
       <ProofPhoto day={day} date={day.date} k="reading" readOnly={readOnly} />
       <p className="mt-3 text-xs text-dim">Nonfiction only. Physical or e-book — audiobooks don&apos;t count.</p>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Productive work / studying (1 hour)
+// ---------------------------------------------------------------------
+const FOCUS_KEY = "lockin-focus-start";
+
+export function StudyCard({ day, readOnly }: { day: DayData; readOnly?: boolean }) {
+  const toast = useToast();
+  const mins = day.log?.study_min ?? 0;
+  const set = (v: number) => day.patch({ study_min: Math.max(0, Math.min(1440, Math.round(v))) });
+  const [started, setStarted] = React.useState<number | null>(null);
+  const [now, setNow] = React.useState(0);
+
+  // the timer survives closing the app: the start time lives in localStorage
+  React.useEffect(() => {
+    const raw = localStorage.getItem(FOCUS_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw) as { date: string; at: number };
+    if (saved.date === day.date) setStarted(saved.at);
+  }, [day.date]);
+  React.useEffect(() => {
+    if (!started) return;
+    const update = () => setNow(Date.now());
+    const raf = requestAnimationFrame(update);
+    const id = setInterval(update, 1000);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(id);
+    };
+  }, [started]);
+
+  const elapsed = started && now ? Math.max(0, now - started) : 0;
+  const clock = `${Math.floor(elapsed / 3600000)}:${String(Math.floor(elapsed / 60000) % 60).padStart(2, "0")}:${String(Math.floor(elapsed / 1000) % 60).padStart(2, "0")}`;
+
+  function start() {
+    const at = Date.now();
+    localStorage.setItem(FOCUS_KEY, JSON.stringify({ date: day.date, at }));
+    setStarted(at);
+    haptic(12);
+  }
+  function stop() {
+    localStorage.removeItem(FOCUS_KEY);
+    const add = Math.min(started ? Math.floor((Date.now() - started) / 60000) : 0, 600);
+    setStarted(null);
+    if (add > 0) {
+      set(mins + add);
+      haptic(15);
+      toast(`+${add} min of focus logged`);
+    } else toast("Under a minute, nothing logged");
+  }
+
+  return (
+    <Card id="study" className="scroll-mt-24">
+      <SectionTitle action={<Brain className="size-5 text-muted" />}>Productive work</SectionTitle>
+      <div className="flex items-end justify-between gap-4">
+        <p className="font-display text-5xl font-black tabular">
+          <CountUp value={mins} duration={600} />
+          <span className="text-lg text-muted"> / {STUDY_TARGET} min</span>
+        </p>
+        {mins >= STUDY_TARGET && <span className="mb-2 text-xs font-semibold uppercase tracking-wider text-volt">Done</span>}
+      </div>
+      <Bar value={mins / STUDY_TARGET} className="mt-3" />
+      {!readOnly && (
+        <>
+          <button
+            type="button"
+            onClick={started ? stop : start}
+            className={cn(
+              "mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl font-bold transition active:scale-[0.98]",
+              started ? "border border-flame/50 bg-flame/10 text-flame" : "bg-volt text-black",
+            )}
+          >
+            {started ? (
+              <>
+                <Square className="size-4 fill-current" /> Stop · <span className="tabular">{clock}</span>
+              </>
+            ) : (
+              <>
+                <Play className="size-4 fill-current" /> Start focus timer
+              </>
+            )}
+          </button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" variant="ghost" onClick={() => set(mins - 15)} aria-label="Remove 15 minutes">
+              <Minus />
+            </Button>
+            {[15, 30, 60].map((n) => (
+              <Button key={n} size="sm" variant="secondary" onClick={() => set(mins + n)}>
+                <Plus /> {n}m
+              </Button>
+            ))}
+            <ExactInput value={mins} max={1440} unit="min" label="Minutes of productive work" onCommit={set} />
+          </div>
+        </>
+      )}
+      <p className="mt-3 text-xs text-dim">Studying, homework or real work. Phone away. Scrolling doesn&apos;t count.</p>
     </Card>
   );
 }

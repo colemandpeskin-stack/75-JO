@@ -97,7 +97,7 @@ function TodayTab({ split, workouts, onBuild }: { split: Split | null; workouts:
         <Card className="bg-gradient-to-br from-[#121a15] to-surface text-center">
           <Wand2 className="mx-auto size-8 text-volt" />
           <h2 className="mt-3 font-display text-2xl font-bold">Build your split</h2>
-          <p className="mx-auto mt-1 max-w-xs text-sm text-muted">Answer five quick questions and the Coach builds a 7-day plan around your two-a-days.</p>
+          <p className="mx-auto mt-1 max-w-xs text-sm text-muted">Answer five quick questions and the Coach builds a 7-day lifting plan. Your 45 min of cardio is separate.</p>
           <Button className="mt-4" onClick={onBuild}>
             <Sparkles /> Build my split
           </Button>
@@ -357,7 +357,7 @@ function SplitBuilder({ onGenerate, onCancel, onCustom }: { onGenerate: (d: { na
           <h2 className="flex items-center gap-2 font-display text-2xl font-bold">
             <Wand2 className="size-5 text-volt" /> Split builder
           </h2>
-          <p className="text-sm text-muted">Every split is 7 days with a lift every day, plus your outdoor session. Day 7 is a lighter full-body day so you recover without breaking the streak.</p>
+          <p className="text-sm text-muted">Every split is 7 days with a lift every day (that&apos;s your 45-min lift). Cardio is your second session. Day 7 is a lighter full-body day so you recover without breaking the streak.</p>
         </div>
         {onCancel && (
           <Button size="icon" variant="ghost" aria-label="Cancel" onClick={onCancel}>

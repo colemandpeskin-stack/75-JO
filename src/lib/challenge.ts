@@ -1,9 +1,16 @@
 import { addDays, diffDays } from "./dates";
-import type { DailyLog, DayStat, Group, LifestyleKey, Settings, Task, Workout } from "./api/types";
+import type { DailyLog, DayStat, Group, LifestyleKey, Settings, Task, Workout, WorkoutType } from "./api/types";
 
 export const CHALLENGE_DAYS = 80;
 export const RUSH_PASSES = 5;
 export const MIN_WORKOUT = 45;
+export const STUDY_TARGET = 60;
+
+/** Workout #1 must be a lift; workout #2 must be cardio. */
+export const LIFT_TYPES: readonly WorkoutType[] = ["lifting", "calisthenics"];
+export const CARDIO_TYPES: readonly WorkoutType[] = ["cardio", "running", "walking", "cycling", "swimming", "hockey", "surfing", "sports", "other"];
+export const isLift = (t: WorkoutType) => LIFT_TYPES.includes(t);
+export const isCardio = (t: WorkoutType) => CARDIO_TYPES.includes(t);
 
 export type TaskGroup = "core" | "lifestyle";
 export type TaskInput = "toggle" | "auto" | "numeric";
@@ -29,11 +36,12 @@ export const LIFESTYLE_GOALS: { key: LifestyleKey; label: string; description: s
 
 export const CORE_RULES = [
   { title: "Modified animal-based diet", body: "Whole foods from the approved list. No fast food, candy, soda or cheat meals." },
-  { title: "Two 45-minute workouts", body: "Each session must be at least 45 minutes." },
-  { title: "One workout outdoors", body: "Rain or shine. At least one qualifying session outside." },
+  { title: "45-minute lift", body: "Workout #1: at least 45 minutes of lifting (weights or calisthenics)." },
+  { title: "45-minute cardio", body: "Workout #2: at least 45 minutes of cardio. Run, bike, swim, walk, stairs, sports. Indoors or out, any time of day." },
   { title: "No booze, smoking or nicotine", body: "No alcohol, cigarettes, vapes, pouches or weed. The only exception: alcohol on a rush date with a rush pass." },
   { title: "Drink your water", body: "Work toward one gallon (128 oz), where medically appropriate. Adjust your target if needed." },
   { title: "Read 10 pages", body: "Nonfiction, physical or e-book. Audiobooks do not count. Snap a photo of the page you got to." },
+  { title: "1 hour of productive work", body: "60 focused minutes of studying or real work. No phone, no scrolling." },
   { title: "Daily progress photo", body: "Private by default. You choose if any are ever shared." },
   { title: "Hit your protein", body: "180–200 g by default; set an individual target that fits your body." },
   { title: "Journal every night", body: "A few honest lines. Prompts are there if you need them." },
@@ -41,7 +49,7 @@ export const CORE_RULES = [
 
 export interface EvalInput {
   log: Partial<DailyLog> | null;
-  workouts: Pick<Workout, "duration_min" | "outdoor" | "started_at">[];
+  workouts: Pick<Workout, "type" | "duration_min">[];
   protein: number;
   hasPhoto: boolean;
   hasJournal: boolean;
@@ -52,7 +60,7 @@ export interface EvalInput {
 
 export function workoutChecks(workouts: EvalInput["workouts"]) {
   const q = workouts.filter((w) => w.duration_min >= MIN_WORKOUT);
-  return { qualifying: q.length, outdoor: q.some((w) => w.outdoor) };
+  return { lift: q.some((w) => isLift(w.type)), cardio: q.some((w) => isCardio(w.type)) };
 }
 
 /** Checklist items that only count once a photo is attached. */
@@ -71,12 +79,12 @@ export function evaluateDay(input: EvalInput) {
   const pages = log?.pages_read ?? 0;
   const sleep = log?.sleep_hours ?? 0;
   const proofs = log?.proofs ?? {};
+  const study = log?.study_min ?? 0;
 
   const tasks: TaskStatus[] = [
     { key: "diet", label: "Animal-based diet", detail: "Clean all day", group: "core", input: "toggle", done: !!log?.diet_ok, progress: log?.diet_ok ? 1 : 0, anchor: "diet" },
-    { key: "workout1", label: "Workout #1", detail: "45+ min", group: "core", input: "auto", done: w.qualifying >= 1, progress: Math.min(1, w.qualifying), anchor: "workouts" },
-    { key: "workout2", label: "Workout #2", detail: "45+ min", group: "core", input: "auto", done: w.qualifying >= 2, progress: Math.max(0, Math.min(1, w.qualifying - 1)), anchor: "workouts" },
-    { key: "outdoor", label: "One workout outdoors", detail: "Rain or shine", group: "core", input: "auto", done: w.outdoor, progress: w.outdoor ? 1 : 0, anchor: "workouts" },
+    { key: "workout1", label: "Lift", detail: "45+ min of lifting", group: "core", input: "auto", done: w.lift, progress: w.lift ? 1 : 0, anchor: "workouts" },
+    { key: "workout2", label: "Cardio", detail: "45+ min of cardio", group: "core", input: "auto", done: w.cardio, progress: w.cardio ? 1 : 0, anchor: "workouts" },
     { key: "clean", label: "No booze, smoking or nicotine", detail: log?.rush_used ? "Rush pass: alcohol OK today, still no nicotine" : "Alcohol, cigs, vapes, pouches", group: "core", input: "toggle", done: !!log?.clean_ok, progress: log?.clean_ok ? 1 : 0 },
     { key: "water", label: "Water", detail: `${water} / ${settings.water_target_oz} oz`, group: "core", input: "numeric", done: water >= settings.water_target_oz, progress: Math.min(1, water / settings.water_target_oz), anchor: "water" },
     {
@@ -85,6 +93,7 @@ export function evaluateDay(input: EvalInput) {
       group: "core", input: "numeric", done: pages >= settings.pages_target && !!proofs.reading,
       progress: Math.min(1, pages / settings.pages_target) * (proofs.reading ? 1 : 0.9), anchor: "reading", proof: "reading",
     },
+    { key: "study", label: "Productive work", detail: `${study} / ${STUDY_TARGET} min studying or working`, group: "core", input: "numeric", done: study >= STUDY_TARGET, progress: Math.min(1, study / STUDY_TARGET), anchor: "study" },
     { key: "photo", label: "Progress photo", detail: "Private by default", group: "core", input: "auto", done: input.hasPhoto, progress: input.hasPhoto ? 1 : 0, anchor: "photo" },
     { key: "protein", label: "Protein", detail: `${input.protein} / ${settings.protein_target} g`, group: "core", input: "numeric", done: input.protein >= settings.protein_target, progress: Math.min(1, input.protein / settings.protein_target), anchor: "protein" },
     { key: "journal", label: "Nightly journal", detail: "Reflect and plan", group: "core", input: "auto", done: input.hasJournal, progress: input.hasJournal ? 1 : 0, anchor: "journal" },
@@ -270,7 +279,7 @@ const MESSAGES = [
   "The group is only as strong as its standards.",
   "Don't negotiate with yourself.",
   "Earn your sleep tonight.",
-  "Outside is free. Go get your miles.",
+  "Cardio first, excuses never.",
   "Read like your future depends on it. It does.",
   "Protein first. Excuses never.",
   "Make the bed. Make the day.",

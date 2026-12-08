@@ -30,7 +30,7 @@ import type {
   PostKind,
 } from "./types";
 
-const KEY = "lockin-demo-db-v3";
+const KEY = "lockin-demo-db-v4";
 export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
 
 interface RawPost {
@@ -115,6 +115,7 @@ function emptyLog(userId: string, date: string): DailyLog {
     diet_ok: false,
     water_oz: 0,
     pages_read: 0,
+    study_min: 0,
     sleep_hours: null,
     creatine: false,
     bed_made: false,
@@ -242,8 +243,8 @@ function seed(): DemoDB {
     },
   };
 
-  const types: Workout["type"][] = ["lifting", "calisthenics", "lifting", "cycling", "lifting", "hockey", "yoga"];
-  const outdoorTypes: Workout["type"][] = ["running", "walking", "running", "surfing", "running"];
+  const types: Workout["type"][] = ["lifting", "calisthenics", "lifting", "lifting", "lifting", "calisthenics", "lifting"];
+  const outdoorTypes: Workout["type"][] = ["running", "cardio", "cycling", "running", "swimming"];
   for (let i = 0; i <= 23; i++) {
     const date = addDays(start, i);
     const isToday = date === today;
@@ -256,7 +257,7 @@ function seed(): DemoDB {
       log.excuse_note = "Fever — doctor said rest. Did light mobility only.";
       continue;
     }
-    // morning outdoor
+    // morning cardio
     db.workouts.push({
       id: uid(), user_id: DEMO_USER_ID, log_date: date, type: outdoorTypes[i % outdoorTypes.length]!, duration_min: 45 + Math.floor(r() * 15), outdoor: true,
       started_at: zonedToIso(date, "06:45", tz), modified: false, notes: i % 4 === 0 ? "Cold one. Felt great after." : null, photo_path: null, exercises: [], created_at: new Date().toISOString(),
@@ -276,6 +277,7 @@ function seed(): DemoDB {
       diet_ok: !(miss && i === 9),
       water_oz: isToday ? 48 : 128 + Math.floor(r() * 3) * 8,
       pages_read: isToday ? 0 : 10 + Math.floor(r() * 15),
+      study_min: isToday ? 25 : 60 + Math.floor(r() * 5) * 15,
       sleep_hours: isToday ? 7.5 : Math.round((6.5 + r() * 2) * 2) / 2,
       creatine: true,
       bed_made: true,

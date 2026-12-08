@@ -15,7 +15,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Ring } from "@/components/ui/ring";
 import { useToast } from "@/components/ui/toast";
 import { useApp } from "@/components/app/app-provider";
-import { JOURNAL_PROMPTS, MIN_WORKOUT, RUSH_PASSES, workoutChecks } from "@/lib/challenge";
+import { JOURNAL_PROMPTS, MIN_WORKOUT, RUSH_PASSES, isCardio, isLift, workoutChecks } from "@/lib/challenge";
 import { PRESET_KEY } from "@/lib/coach";
 import { ageOn, formatDate, hhmmInTz, timeInTz, zonedToIso } from "@/lib/dates";
 import { compressImage } from "@/lib/image";
@@ -27,6 +27,7 @@ import type { Exercise } from "@/lib/api/types";
 
 export const WORKOUT_ICON: Record<WorkoutType, React.ComponentType<{ className?: string }>> = {
   lifting: Dumbbell,
+  cardio: HeartPulse,
   running: Footprints,
   walking: Footprints,
   hockey: Trophy,
@@ -34,7 +35,7 @@ export const WORKOUT_ICON: Record<WorkoutType, React.ComponentType<{ className?:
   cycling: Bike,
   yoga: PersonStanding,
   calisthenics: Activity,
-  mobility: HeartPulse,
+  mobility: PersonStanding,
   swimming: Waves,
   sports: Trophy,
   other: Activity,
@@ -90,8 +91,8 @@ export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: stri
       </SectionTitle>
       <div className="mb-4 grid grid-cols-2 gap-2 text-center text-[11px] font-semibold uppercase tracking-wider">
         {[
-          { ok: checks.qualifying >= 2, label: `${Math.min(2, checks.qualifying)}/2 × 45m` },
-          { ok: checks.outdoor, label: "Outdoor" },
+          { ok: checks.lift, label: checks.lift ? "✓ 45m lift" : "45m lift" },
+          { ok: checks.cardio, label: checks.cardio ? "✓ 45m cardio" : "45m cardio" },
         ].map((c) => (
           <div key={c.label} className={cn("rounded-xl border px-2 py-2", c.ok ? "border-volt/40 bg-volt/10 text-volt" : "border-line text-muted")}>
             {c.label}
@@ -99,7 +100,7 @@ export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: stri
         ))}
       </div>
       {day.workouts.length === 0 ? (
-        <p className="py-4 text-center text-sm text-muted">No sessions logged yet. Two 45s, one outside.</p>
+        <p className="py-4 text-center text-sm text-muted">No sessions logged yet. One 45-min lift + one 45-min cardio.</p>
       ) : (
         <ul className="space-y-2">
           {day.workouts.map((w) => {
@@ -114,8 +115,10 @@ export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: stri
                     {w.type} <span className="font-normal text-muted">· {w.duration_min} min</span>
                   </p>
                   <p className="flex items-center gap-1.5 text-xs text-muted">
-                    {w.outdoor ? <Sun className="size-3 text-flame" /> : <Home className="size-3" />}
-                    {w.outdoor ? "Outdoor" : "Indoor"} · {timeInTz(w.started_at, tz)}
+                    <span className={cn("font-semibold", isLift(w.type) ? "text-volt" : isCardio(w.type) ? "text-flame" : "text-dim")}>
+                      {isLift(w.type) ? "Lift" : isCardio(w.type) ? "Cardio" : "Doesn't count"}
+                    </span>
+                    · {timeInTz(w.started_at, tz)}
                     {w.modified && <span className="text-excused">· modified</span>}
                   </p>
                   <ExerciseList list={w.exercises ?? []} />
@@ -141,19 +144,19 @@ export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: stri
         date={date}
         onSaved={day.reload}
         preset={preset}
+        suggest={checks.lift && !checks.cardio ? "cardio" : !checks.lift && checks.cardio ? "lifting" : undefined}
       />
     </Card>
   );
 }
 
 function WorkoutDialog({
-  open, onOpenChange, date, onSaved, preset,
-}: { open: boolean; onOpenChange: (o: boolean) => void; date: string; onSaved: () => Promise<void>; preset?: { name: string; exercises: Exercise[] } | null }) {
+  open, onOpenChange, date, onSaved, preset, suggest,
+}: { open: boolean; onOpenChange: (o: boolean) => void; date: string; onSaved: () => Promise<void>; preset?: { name: string; exercises: Exercise[] } | null; suggest?: WorkoutType }) {
   const { api, tz, today, me } = useApp();
   const toast = useToast();
   const [type, setType] = React.useState<WorkoutType>("lifting");
   const [duration, setDuration] = React.useState(45);
-  const [outdoor, setOutdoor] = React.useState(false);
   const [time, setTime] = React.useState("07:00");
   const [modified, setModified] = React.useState(false);
   const [notes, setNotes] = React.useState("");
@@ -174,12 +177,11 @@ function WorkoutDialog({
     if (preset) {
       setType("lifting");
       setDuration(60);
-      setOutdoor(false);
-    }
+    } else if (suggest) setType(suggest);
     setPhoto(null);
     setModified(false);
     setShare(false);
-  }, [open, date, today, tz, preset]);
+  }, [open, date, today, tz, preset, suggest]);
 
   async function save() {
     setBusy(true);
@@ -189,7 +191,7 @@ function WorkoutDialog({
       let photo_path: string | null = null;
       if (photo) photo_path = await api.uploadMedia(await compressImage(photo, 1400));
       const cleaned = exercises.filter((e) => e.name.trim()).map((e) => ({ ...e, name: e.name.trim() }));
-      await api.addWorkout({ log_date: date, type, duration_min: duration, outdoor, started_at: started, modified, notes: notes.trim() || null, photo_path, exercises: cleaned });
+      await api.addWorkout({ log_date: date, type, duration_min: duration, outdoor: false, started_at: started, modified, notes: notes.trim() || null, photo_path, exercises: cleaned });
       // the workout is saved now; a failed share shouldn't make you log it twice
       let shareError: string | null = null;
       if (share && me.group) {
@@ -197,9 +199,9 @@ function WorkoutDialog({
           await api.createPost({
             group_id: me.group.id,
             kind: "workout",
-            body: (notes.trim() || `${duration} min ${type}${outdoor ? " outside" : ""}.`).slice(0, 1000),
+            body: (notes.trim() || `${duration} min ${type}.`).slice(0, 1000),
             media_path: photo_path,
-            meta: { type, duration, outdoor, exercises: cleaned },
+            meta: { type, duration, exercises: cleaned },
           });
         } catch (e) {
           shareError = errorMessage(e);
@@ -230,7 +232,6 @@ function WorkoutDialog({
                   onClick={() => {
                     setType(t);
                     if (["lifting", "calisthenics"].includes(t) && exercises.length === 0) setExercises([emptyExercise()]);
-                    if (["running", "walking", "surfing", "cycling", "hockey"].includes(t)) setOutdoor(t !== "hockey");
                   }}
                   className={cn(
                     "flex flex-col items-center gap-1 rounded-2xl border py-3 text-[10px] font-semibold uppercase tracking-wide transition",
@@ -243,6 +244,9 @@ function WorkoutDialog({
               );
             })}
           </div>
+          <p className={cn("-mt-2 text-center text-xs font-semibold", isLift(type) ? "text-volt" : isCardio(type) ? "text-flame" : "text-muted")}>
+            {isLift(type) ? "Counts as your 45-min lift" : isCardio(type) ? "Counts as your 45-min cardio" : "Logged, but doesn't count as lift or cardio"}
+          </p>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Duration (min)">
               <NumberInput min={1} max={600} value={duration} onValueChange={setDuration} aria-label="Duration in minutes" />
@@ -252,7 +256,6 @@ function WorkoutDialog({
             </Field>
           </div>
           <div className="space-y-2">
-            <ToggleRow icon={<Sun className="size-5 text-flame" />} label="Outdoors" hint="At least one session each day" checked={outdoor} onChange={setOutdoor} />
             <ToggleRow
               icon={<ShieldPlus className="size-5 text-excused" />}
               label="Health modification"

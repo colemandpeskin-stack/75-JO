@@ -16,7 +16,7 @@ import { diffDays, formatDate, formatLong } from "@/lib/dates";
 import type { DailyLog, RushPass } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { useDay } from "./use-day";
-import { Checklist, ProteinCard, ReadingCard, SleepWeightCard, WaterCard } from "./trackers";
+import { Checklist, ProteinCard, ReadingCard, SleepWeightCard, StudyCard, WaterCard } from "./trackers";
 import { DayCompleteCard, ExcuseCard, GroupSummary, JournalCard, PhotoCard, RushPassCard, WorkoutsCard } from "./sections";
 
 export function TodayView() {
@@ -122,6 +122,7 @@ function DayView({ date, start }: { date: string; start: string }) {
       <WaterCard day={day} />
       <ProteinCard day={day} date={date} />
       <ReadingCard day={day} />
+      <StudyCard day={day} />
       <SleepWeightCard day={day} />
       <PhotoCard day={day} date={date} />
       <JournalCard day={day} date={date} />
