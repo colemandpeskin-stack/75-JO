@@ -235,7 +235,7 @@ function seed(): DemoDB {
     chirps: [],
     split: {
       user_id: DEMO_USER_ID,
-      ...generateSplit({ daysPerWeek: 5, goal: "muscle", level: "intermediate", equipment: "gym", minutes: 60, focus: ["chest"] }),
+      ...generateSplit({ style: "ppl", goal: "muscle", level: "intermediate", equipment: "gym", minutes: 60, focus: ["chest"] }),
       goal: "muscle",
       started_on: addDays(today, -2),
       updated_at: new Date().toISOString(),

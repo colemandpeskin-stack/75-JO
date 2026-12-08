@@ -143,7 +143,7 @@ const isLower = (name: string) => {
 // Split generator
 // ---------------------------------------------------------------------
 export interface SplitPrefs {
-  daysPerWeek: 3 | 4 | 5 | 6;
+  style: SplitStyle;
   goal: Goal;
   level: Level;
   equipment: Equipment;
@@ -166,30 +166,40 @@ const T: Record<string, Template> = {
   legs: { name: "Legs", focus: "Quads · hamstrings · glutes · calves", slots: [C("quads"), C("hamstrings"), C("quads"), C("glutes"), I("hamstrings"), I("calves"), I("core")] },
 };
 
-const CONDITIONING: SplitDay = {
-  name: "Conditioning",
-  focus: "No lift today: two cardio sessions (one outdoors), e.g. a run plus a bike, swim or sport.",
-  exercises: [],
-};
-const RECOVERY: SplitDay = {
-  name: "Active recovery",
-  focus: "Easy outdoor walk plus 45 min of mobility, yoga or stretching. Both still count.",
-  exercises: [],
+// Every split is 7 days: the challenge is every day, so you lift every day.
+// Day 7 is a lighter full-body session to recover without breaking the streak.
+export type SplitStyle = "ppl" | "bodypart" | "upperlower";
+
+export const SPLIT_STYLES: { key: SplitStyle; label: string; sub: string }[] = [
+  { key: "ppl", label: "Push / Pull / Legs+", sub: "PPL, arms & shoulders, upper, lower, light full body" },
+  { key: "bodypart", label: "Body part", sub: "Chest, back, legs, shoulders, arms, glutes & hams, light full body" },
+  { key: "upperlower", label: "Upper / Lower", sub: "Upper, lower ×3, then a light full body" },
+];
+
+const X: Record<string, Template> = {
+  armsShoulders: { name: "Arms & shoulders", focus: "Delts · biceps · triceps", slots: [C("shoulders"), I("shoulders"), I("biceps"), I("triceps"), I("biceps"), I("triceps"), I("shoulders")] },
+  chest: { name: "Chest", focus: "Chest · front delts", slots: [C("chest"), C("chest"), C("chest"), I("chest"), I("chest"), I("shoulders"), I("core")] },
+  back: { name: "Back", focus: "Lats · upper back · rear delts", slots: [C("back"), C("back"), C("back"), I("back"), I("shoulders"), I("biceps"), I("core")] },
+  shoulders: { name: "Shoulders", focus: "Front, side and rear delts", slots: [C("shoulders"), I("shoulders"), C("shoulders"), I("shoulders"), I("shoulders"), I("core")] },
+  arms: { name: "Arms", focus: "Biceps · triceps", slots: [C("triceps"), I("biceps"), I("triceps"), I("biceps"), I("triceps"), I("biceps"), I("core")] },
+  posterior: { name: "Glutes & hamstrings", focus: "Posterior chain · calves", slots: [C("hamstrings"), C("glutes"), I("hamstrings"), I("glutes"), I("calves"), I("core")] },
+  quadLegs: { name: "Legs", focus: "Quads · glutes · calves", slots: [C("quads"), C("quads"), C("glutes"), I("quads"), I("calves"), I("core")] },
+  light: { name: "Full body (light)", focus: "Lighter weights, crisp reps, recover for next week", slots: [C("quads"), C("chest"), C("back"), I("shoulders"), I("core")] },
 };
 
-const SCHEDULES: Record<SplitPrefs["daysPerWeek"], (Template | "cond" | "rec")[]> = {
-  3: [T.full!, "cond", { ...T.full!, name: "Full body B" }, "cond", { ...T.full!, name: "Full body C" }, "cond", "rec"],
-  4: [T.upper!, T.lower!, "cond", { ...T.upper!, name: "Upper B" }, { ...T.lower!, name: "Lower B" }, "cond", "rec"],
-  5: [T.push!, T.pull!, T.legs!, "cond", T.upper!, T.lower!, "rec"],
-  6: [T.push!, T.pull!, T.legs!, { ...T.push!, name: "Push B" }, { ...T.pull!, name: "Pull B" }, { ...T.legs!, name: "Legs B" }, "rec"],
+const SCHEDULES: Record<SplitStyle, Template[]> = {
+  ppl: [T.push!, T.pull!, T.legs!, X.armsShoulders!, T.upper!, T.lower!, X.light!],
+  bodypart: [X.chest!, X.back!, X.quadLegs!, X.shoulders!, X.arms!, X.posterior!, X.light!],
+  upperlower: [T.upper!, T.lower!, { ...T.upper!, name: "Upper B" }, { ...T.lower!, name: "Lower B" }, { ...T.upper!, name: "Upper C" }, { ...T.lower!, name: "Lower C" }, X.light!],
 };
 
-const SPLIT_NAMES: Record<SplitPrefs["daysPerWeek"], string> = {
-  3: "Full Body ×3",
-  4: "Upper / Lower",
-  5: "PPL + Upper/Lower",
-  6: "Push / Pull / Legs ×2",
+const SPLIT_NAMES: Record<SplitStyle, string> = {
+  ppl: "7-Day PPL+",
+  bodypart: "7-Day Body Part",
+  upperlower: "7-Day Upper / Lower",
 };
+
+export const SPLIT_LENGTH = 7;
 
 function scheme(goal: Goal, compound: boolean, level: Level, first: boolean): Omit<SplitExercise, "name"> {
   const base: Record<Goal, [number, string, number, string]> = {
@@ -216,16 +226,15 @@ function candidates(slot: Slot, prefs: SplitPrefs) {
   return list;
 }
 
-/** Builds a 7-day rotating split for 2-a-days. */
+/** Builds a 7-day split (a lift every day) for 2-a-days. */
 export function generateSplit(prefs: SplitPrefs): { name: string; days: SplitDay[] } {
   const perSession = prefs.minutes === 45 ? 5 : prefs.minutes === 60 ? 6 : 7;
   const used = new Map<string, number>(); // spread variety across the week
   let variant = 0;
 
-  const days = SCHEDULES[prefs.daysPerWeek].map((entry): SplitDay => {
-    if (entry === "cond") return { ...CONDITIONING };
-    if (entry === "rec") return { ...RECOVERY };
+  const days = SCHEDULES[prefs.style].map((entry): SplitDay => {
     variant++;
+    const light = entry === X.light;
     const slots = [...entry.slots];
     // focus muscles: add an extra isolation slot on days that already train them
     for (const m of prefs.focus) {
@@ -255,10 +264,11 @@ export function generateSplit(prefs: SplitPrefs): { name: string; days: SplitDay
       return { name: pick.name, ...scheme(prefs.goal, pick.compound, prefs.level, i === 0) };
     });
 
-    return { name: entry.name, focus: `${entry.focus} + an outdoor session`, exercises };
+    const tuned = light ? exercises.map((e) => ({ ...e, sets: Math.max(2, e.sets - 1) })) : exercises;
+    return { name: entry.name, focus: `${entry.focus} + an outdoor session`, exercises: tuned };
   });
 
-  return { name: SPLIT_NAMES[prefs.daysPerWeek], days };
+  return { name: SPLIT_NAMES[prefs.style], days };
 }
 
 /** Which split day is "today": rotates from the date the split started. */
