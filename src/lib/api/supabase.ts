@@ -8,6 +8,7 @@ import type {
   Challenge,
   Chirp,
   ChirpPreview,
+  Split,
   Comment,
   DailyLog,
   DayStat,
@@ -397,6 +398,26 @@ export function createSupabaseApi(): Api {
       must(await sb.from("comments").delete().eq("id", id));
     },
 
+    async uploadProof(date, key, file) {
+      const id = await me();
+      const path = `${id}/proof-${date}-${key}-${newId()}.jpg`;
+      await upload("progress-photos", path, file);
+      return path;
+    },
+    async getSplit() {
+      const id = await me();
+      return must<Split | null>(await sb.from("splits").select("*").eq("user_id", id).maybeSingle());
+    },
+    async saveSplit(input) {
+      const id = await me();
+      return must<Split>(
+        await sb.from("splits").upsert({ user_id: id, ...input, updated_at: new Date().toISOString() }, { onConflict: "user_id" }).select("*").single(),
+      );
+    },
+    async deleteSplit() {
+      const id = await me();
+      must(await sb.from("splits").delete().eq("user_id", id));
+    },
     async getChirps(groupId) {
       return must<Chirp[]>(await sb.from("chirps").select("*").eq("group_id", groupId).order("created_at", { ascending: false }).limit(100));
     },

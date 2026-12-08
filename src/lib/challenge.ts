@@ -4,7 +4,6 @@ import type { DailyLog, DayStat, Group, LifestyleKey, Settings, Task, Workout } 
 export const CHALLENGE_DAYS = 80;
 export const RUSH_PASSES = 5;
 export const MIN_WORKOUT = 45;
-export const WORKOUT_GAP_HOURS = 3;
 
 export type TaskGroup = "core" | "lifestyle";
 export type TaskInput = "toggle" | "auto" | "numeric";
@@ -18,6 +17,7 @@ export interface TaskStatus {
   done: boolean;
   progress: number; // 0..1
   anchor?: string; // section id on Today
+  proof?: ProofKey; // needs a photo to count
 }
 
 export const LIFESTYLE_GOALS: { key: LifestyleKey; label: string; description: string }[] = [
@@ -31,9 +31,9 @@ export const CORE_RULES = [
   { title: "Modified animal-based diet", body: "Whole foods from the approved list. No fast food, candy, soda or cheat meals." },
   { title: "Two 45-minute workouts", body: "Each session must be at least 45 minutes." },
   { title: "One workout outdoors", body: "Rain or shine. At least one qualifying session outside." },
-  { title: "Workouts 3 hours apart", body: "Start times of your two sessions must be at least 3 hours apart." },
+  { title: "No booze, smoking or nicotine", body: "No alcohol, cigarettes, vapes, pouches or weed. The only exception: alcohol on a rush date with a rush pass." },
   { title: "Drink your water", body: "Work toward one gallon (128 oz), where medically appropriate. Adjust your target if needed." },
-  { title: "Read 10 pages", body: "Nonfiction, physical or e-book. Audiobooks do not count." },
+  { title: "Read 10 pages", body: "Nonfiction, physical or e-book. Audiobooks do not count. Snap a photo of the page you got to." },
   { title: "Daily progress photo", body: "Private by default. You choose if any are ever shared." },
   { title: "Hit your protein", body: "180–200 g by default; set an individual target that fits your body." },
   { title: "Journal every night", body: "A few honest lines. Prompts are there if you need them." },
@@ -52,16 +52,15 @@ export interface EvalInput {
 
 export function workoutChecks(workouts: EvalInput["workouts"]) {
   const q = workouts.filter((w) => w.duration_min >= MIN_WORKOUT);
-  const outdoor = q.some((w) => w.outdoor);
-  let spaced = false;
-  for (const a of q) {
-    for (const b of q) {
-      if (a === b) continue;
-      if (new Date(b.started_at).getTime() - new Date(a.started_at).getTime() >= WORKOUT_GAP_HOURS * 3600000) spaced = true;
-    }
-  }
-  return { qualifying: q.length, outdoor, spaced };
+  return { qualifying: q.length, outdoor: q.some((w) => w.outdoor) };
 }
+
+/** Checklist items that only count once a photo is attached. */
+export const PROOF_ITEMS = {
+  bed: { label: "Bed made", prompt: "Snap a photo of your made bed" },
+  reading: { label: "Reading", prompt: "Snap a photo of the page you got to" },
+} as const;
+export type ProofKey = keyof typeof PROOF_ITEMS;
 
 /** Mirrors public.daily_logs_compute() in the database. */
 export function evaluateDay(input: EvalInput) {
@@ -71,15 +70,21 @@ export function evaluateDay(input: EvalInput) {
   const water = log?.water_oz ?? 0;
   const pages = log?.pages_read ?? 0;
   const sleep = log?.sleep_hours ?? 0;
+  const proofs = log?.proofs ?? {};
 
   const tasks: TaskStatus[] = [
     { key: "diet", label: "Animal-based diet", detail: "Clean all day", group: "core", input: "toggle", done: !!log?.diet_ok, progress: log?.diet_ok ? 1 : 0, anchor: "diet" },
     { key: "workout1", label: "Workout #1", detail: "45+ min", group: "core", input: "auto", done: w.qualifying >= 1, progress: Math.min(1, w.qualifying), anchor: "workouts" },
     { key: "workout2", label: "Workout #2", detail: "45+ min", group: "core", input: "auto", done: w.qualifying >= 2, progress: Math.max(0, Math.min(1, w.qualifying - 1)), anchor: "workouts" },
     { key: "outdoor", label: "One workout outdoors", detail: "Rain or shine", group: "core", input: "auto", done: w.outdoor, progress: w.outdoor ? 1 : 0, anchor: "workouts" },
-    { key: "spacing", label: "3 hours apart", detail: "Between start times", group: "core", input: "auto", done: w.spaced, progress: w.spaced ? 1 : 0, anchor: "workouts" },
+    { key: "clean", label: "No booze, smoking or nicotine", detail: log?.rush_used ? "Rush pass: alcohol OK today, still no nicotine" : "Alcohol, cigs, vapes, pouches", group: "core", input: "toggle", done: !!log?.clean_ok, progress: log?.clean_ok ? 1 : 0 },
     { key: "water", label: "Water", detail: `${water} / ${settings.water_target_oz} oz`, group: "core", input: "numeric", done: water >= settings.water_target_oz, progress: Math.min(1, water / settings.water_target_oz), anchor: "water" },
-    { key: "reading", label: "Read nonfiction", detail: `${pages} / ${settings.pages_target} pages`, group: "core", input: "numeric", done: pages >= settings.pages_target, progress: Math.min(1, pages / settings.pages_target), anchor: "reading" },
+    {
+      key: "reading", label: "Read nonfiction",
+      detail: `${pages} / ${settings.pages_target} pages${proofs.reading ? " · 📸" : " · needs page photo"}`,
+      group: "core", input: "numeric", done: pages >= settings.pages_target && !!proofs.reading,
+      progress: Math.min(1, pages / settings.pages_target) * (proofs.reading ? 1 : 0.9), anchor: "reading", proof: "reading",
+    },
     { key: "photo", label: "Progress photo", detail: "Private by default", group: "core", input: "auto", done: input.hasPhoto, progress: input.hasPhoto ? 1 : 0, anchor: "photo" },
     { key: "protein", label: "Protein", detail: `${input.protein} / ${settings.protein_target} g`, group: "core", input: "numeric", done: input.protein >= settings.protein_target, progress: Math.min(1, input.protein / settings.protein_target), anchor: "protein" },
     { key: "journal", label: "Nightly journal", detail: "Reflect and plan", group: "core", input: "auto", done: input.hasJournal, progress: input.hasJournal ? 1 : 0, anchor: "journal" },
@@ -92,7 +97,8 @@ export function evaluateDay(input: EvalInput) {
     tasks.push({ key: "sleep", label: "Sleep", detail: `${sleep || 0} / ${settings.sleep_target} hrs`, group: "lifestyle", input: "numeric", done: sleep >= settings.sleep_target, progress: Math.min(1, sleep / settings.sleep_target), anchor: "sleep" });
   }
   if (!disabled.has("bed")) {
-    tasks.push({ key: "bed", label: "Bed made, room clean", detail: "Reset your space", group: "lifestyle", input: "toggle", done: !!log?.bed_made, progress: log?.bed_made ? 1 : 0 });
+    const bed = !!log?.bed_made && !!proofs.bed;
+    tasks.push({ key: "bed", label: "Bed made, room clean", detail: bed ? "📸 Proof added" : "Tap to snap a photo of your bed", group: "lifestyle", input: "toggle", done: bed, progress: bed ? 1 : 0, proof: "bed" });
   }
   if (!disabled.has("no_social")) {
     tasks.push({ key: "no_social", label: "No social first 30 min", detail: "After waking", group: "lifestyle", input: "toggle", done: !!log?.no_social_am, progress: log?.no_social_am ? 1 : 0 });

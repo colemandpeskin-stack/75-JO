@@ -5,6 +5,7 @@
 
 import { addDays, ageOn, detectTimeZone, todayInTz, zonedToIso } from "../dates";
 import { evaluateDay } from "../challenge";
+import { generateSplit } from "../coach";
 import { blobToDataUrl, compressImage } from "../image";
 import { uid } from "../utils";
 import type {
@@ -12,6 +13,7 @@ import type {
   AppNotification,
   Challenge,
   Chirp,
+  Split,
   Comment,
   DailyLog,
   DayStat,
@@ -28,7 +30,7 @@ import type {
   PostKind,
 } from "./types";
 
-const KEY = "lockin-demo-db-v2";
+const KEY = "lockin-demo-db-v3";
 export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
 
 interface RawPost {
@@ -65,6 +67,7 @@ interface DemoDB {
   reactions: { post_id: string; user_id: string; emoji: Reaction }[];
   notifications: AppNotification[];
   chirps: Chirp[];
+  split: Split | null;
 }
 
 // deterministic PRNG so the demo looks the same on every load
@@ -90,8 +93,8 @@ function demoPhoto(day: number, hue: number) {
 function demoLift(i: number): Workout["exercises"] {
   const bump = Math.floor(i / 4) * 5; // progressive overload
   const days = [
-    [["Bench press", 4, 8, 185], ["Incline DB press", 3, 10, 60], ["Cable fly", 3, 12, 40]],
-    [["Back squat", 5, 5, 245], ["Romanian deadlift", 3, 8, 185], ["Walking lunge", 3, 12, 40]],
+    [["Barbell bench press", 4, 8, 185], ["Incline dumbbell press", 3, 10, 60], ["Cable fly", 3, 12, 40]],
+    [["Back squat", 5, 5, 245], ["Romanian deadlift", 3, 8, 185], ["Walking lunges", 3, 12, 40]],
     [["Pull-ups", 4, 8, 0], ["Barbell row", 4, 8, 155], ["Hammer curl", 3, 12, 35]],
   ] as const;
   return days[i % 3]!.map(([name, sets, reps, w]) => ({ name, sets, reps, weight: w ? w + bump : 0 }));
@@ -116,6 +119,8 @@ function emptyLog(userId: string, date: string): DailyLog {
     creatine: false,
     bed_made: false,
     no_social_am: false,
+    clean_ok: false,
+    proofs: {},
     weight: null,
     custom: {},
     status: "normal",
@@ -160,6 +165,13 @@ function recompute(db: DemoDB, date: string) {
   });
   return log;
 }
+
+const DEMO_PROOF = `${DEMO_USER_ID}/proof-demo.svg`;
+const DEMO_PROOF_SVG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#1b1b1b"/><rect x="80" y="380" width="440" height="220" rx="24" fill="#2a2f3a"/><rect x="80" y="320" width="440" height="90" rx="20" fill="#e7e5e4"/><rect x="110" y="300" width="150" height="60" rx="18" fill="#f5f5f4"/><rect x="340" y="300" width="150" height="60" rx="18" fill="#f5f5f4"/><text x="300" y="700" fill="#8f8f8f" font-family="sans-serif" font-size="28" text-anchor="middle">DEMO PROOF PHOTO</text></svg>',
+  );
 
 function seed(): DemoDB {
   const tz = detectTimeZone();
@@ -214,13 +226,20 @@ function seed(): DemoDB {
     nutrition: [],
     journals: [],
     photos: [],
-    media: {},
+    media: { [DEMO_PROOF]: DEMO_PROOF_SVG },
     rush: [{ id: uid(), rush_date: addDays(start, 6), used_at: new Date().toISOString() }],
     posts: [],
     comments: [],
     reactions: [],
     notifications: [],
     chirps: [],
+    split: {
+      user_id: DEMO_USER_ID,
+      ...generateSplit({ daysPerWeek: 5, goal: "muscle", level: "intermediate", equipment: "gym", minutes: 60, focus: ["chest"] }),
+      goal: "muscle",
+      started_on: addDays(today, -2),
+      updated_at: new Date().toISOString(),
+    },
   };
 
   const types: Workout["type"][] = ["lifting", "calisthenics", "lifting", "cycling", "lifting", "hockey", "yoga"];
@@ -261,6 +280,8 @@ function seed(): DemoDB {
       creatine: true,
       bed_made: true,
       no_social_am: r() > 0.1 || isToday,
+      clean_ok: !isToday,
+      proofs: isToday ? {} : { bed: DEMO_PROOF, reading: DEMO_PROOF },
       weight: i % 3 === 0 ? Math.round((182 - i * 0.28 + (r() - 0.5) * 1.2) * 10) / 10 : null,
       rush_used: date === addDays(start, 6),
     });
@@ -361,6 +382,7 @@ function load(): DemoDB {
       if (db.version === 1) {
         // older saved demos predate chirps
         db.chirps ??= [];
+        db.split ??= null;
         if (db.group) {
           db.group.chirp_code ??= "CHIRP808";
           db.group.chirps_enabled ??= true;
@@ -628,6 +650,21 @@ export function createDemoApi(): Api {
           photo_id: input.photo_id ?? null, meta: input.meta ?? {}, created_at: new Date().toISOString(),
         });
       }),
+    async uploadProof(_date, key, file) {
+      const dataUrl = await blobToDataUrl(await compressImage(file, 900, 0.7));
+      return mutate((d) => {
+        const path = `${DEMO_USER_ID}/proof-${key}-${uid()}.jpg`;
+        d.media[path] = dataUrl;
+        return path;
+      });
+    },
+    getSplit: () => read((d) => d.split),
+    saveSplit: (input) =>
+      mutate((d) => {
+        d.split = { user_id: DEMO_USER_ID, ...input, updated_at: new Date().toISOString() };
+        return structuredClone(d.split);
+      }),
+    deleteSplit: () => mutate((d) => void (d.split = null)),
     getChirps: () => read((d) => [...d.chirps].sort((a, b) => b.created_at.localeCompare(a.created_at))),
     deleteChirp: (id) => mutate((d) => void (d.chirps = d.chirps.filter((c) => c.id !== id))),
     chirpPreview: async (code) => {

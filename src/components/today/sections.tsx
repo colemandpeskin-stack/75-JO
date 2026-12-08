@@ -15,6 +15,7 @@ import { Ring } from "@/components/ui/ring";
 import { useToast } from "@/components/ui/toast";
 import { useApp } from "@/components/app/app-provider";
 import { JOURNAL_PROMPTS, MIN_WORKOUT, RUSH_PASSES, workoutChecks } from "@/lib/challenge";
+import { PRESET_KEY } from "@/lib/coach";
 import { ageOn, formatDate, hhmmInTz, timeInTz, zonedToIso } from "@/lib/dates";
 import { compressImage } from "@/lib/image";
 import { WORKOUT_TYPES, type DayStat, type Journal, type Member, type RushPass, type WorkoutType } from "@/lib/api/types";
@@ -45,7 +46,23 @@ export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: stri
   const { api, tz } = useApp();
   const toast = useToast();
   const [open, setOpen] = React.useState(false);
+  const [preset, setPreset] = React.useState<{ name: string; exercises: Exercise[] } | null>(null);
   const checks = workoutChecks(day.workouts);
+
+  // "Start this workout" from the Coach lands here with a pre-filled session
+  React.useEffect(() => {
+    if (readOnly || !new URLSearchParams(window.location.search).has("log")) return;
+    const raw = sessionStorage.getItem(PRESET_KEY);
+    sessionStorage.removeItem(PRESET_KEY);
+    window.history.replaceState(null, "", "/today");
+    try {
+      if (raw) setPreset(JSON.parse(raw));
+    } catch {
+      /* ignore */
+    }
+    setOpen(true);
+    document.getElementById("workouts")?.scrollIntoView({ block: "center" });
+  }, [readOnly]);
 
   async function remove(id: string) {
     if (!confirm("Delete this workout?")) return;
@@ -70,11 +87,10 @@ export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: stri
       >
         Workouts
       </SectionTitle>
-      <div className="mb-4 grid grid-cols-3 gap-2 text-center text-[11px] font-semibold uppercase tracking-wider">
+      <div className="mb-4 grid grid-cols-2 gap-2 text-center text-[11px] font-semibold uppercase tracking-wider">
         {[
           { ok: checks.qualifying >= 2, label: `${Math.min(2, checks.qualifying)}/2 × 45m` },
           { ok: checks.outdoor, label: "Outdoor" },
-          { ok: checks.spaced, label: "3h apart" },
         ].map((c) => (
           <div key={c.label} className={cn("rounded-xl border px-2 py-2", c.ok ? "border-volt/40 bg-volt/10 text-volt" : "border-line text-muted")}>
             {c.label}
@@ -115,12 +131,23 @@ export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: stri
           })}
         </ul>
       )}
-      <WorkoutDialog open={open} onOpenChange={setOpen} date={date} onSaved={day.reload} />
+      <WorkoutDialog
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setPreset(null);
+        }}
+        date={date}
+        onSaved={day.reload}
+        preset={preset}
+      />
     </Card>
   );
 }
 
-function WorkoutDialog({ open, onOpenChange, date, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; date: string; onSaved: () => Promise<void> }) {
+function WorkoutDialog({
+  open, onOpenChange, date, onSaved, preset,
+}: { open: boolean; onOpenChange: (o: boolean) => void; date: string; onSaved: () => Promise<void>; preset?: { name: string; exercises: Exercise[] } | null }) {
   const { api, tz, today, me } = useApp();
   const toast = useToast();
   const [type, setType] = React.useState<WorkoutType>("lifting");
@@ -141,12 +168,17 @@ function WorkoutDialog({ open, onOpenChange, date, onSaved }: { open: boolean; o
       d.setMinutes(Math.floor(d.getMinutes() / 5) * 5);
       setTime(hhmmInTz(d, tz));
     } else setTime("07:00");
-    setNotes("");
-    setExercises([]);
+    setNotes(preset ? `${preset.name} day` : "");
+    setExercises(preset?.exercises ?? []);
+    if (preset) {
+      setType("lifting");
+      setDuration(60);
+      setOutdoor(false);
+    }
     setPhoto(null);
     setModified(false);
     setShare(false);
-  }, [open, date, today, tz]);
+  }, [open, date, today, tz, preset]);
 
   async function save() {
     setBusy(true);

@@ -57,6 +57,31 @@ export interface Group {
 }
 
 /** A roast from a friend outside the challenge, posted through the squad's chirp link. */
+export interface SplitExercise {
+  name: string;
+  sets: number;
+  /** e.g. "6-8" or "AMRAP" */
+  reps: string;
+}
+
+export interface SplitDay {
+  name: string;
+  focus: string;
+  /** empty = rest / recovery day */
+  exercises: SplitExercise[];
+}
+
+export interface Split {
+  user_id: string;
+  name: string;
+  goal: string;
+  days: SplitDay[];
+  started_on: string;
+  updated_at: string;
+}
+
+export type SplitInput = Pick<Split, "name" | "goal" | "days" | "started_on">;
+
 export interface Chirp {
   id: string;
   group_id: string;
@@ -115,6 +140,10 @@ export interface DailyLog {
   creatine: boolean;
   bed_made: boolean;
   no_social_am: boolean;
+  /** No alcohol (except rush pass), smoking or nicotine. */
+  clean_ok: boolean;
+  /** Proof photos (storage paths in progress-photos), e.g. { bed, reading }. */
+  proofs: Record<string, string>;
   weight: number | null;
   custom: Record<string, boolean>;
   status: "normal" | "excused";
@@ -143,6 +172,8 @@ export type LogPatch = Partial<
     | "creatine"
     | "bed_made"
     | "no_social_am"
+    | "clean_ok"
+    | "proofs"
     | "weight"
     | "custom"
     | "status"
@@ -359,6 +390,12 @@ export interface Api {
   getComments(postId: string): Promise<Comment[]>;
   addComment(postId: string, body: string): Promise<void>;
   deleteComment(id: string): Promise<void>;
+
+  /** Uploads a checklist proof photo (private) and returns its storage path. */
+  uploadProof(date: string, key: string, file: Blob): Promise<string>;
+  getSplit(): Promise<Split | null>;
+  saveSplit(split: SplitInput): Promise<Split>;
+  deleteSplit(): Promise<void>;
 
   getChirps(groupId: string): Promise<Chirp[]>;
   deleteChirp(id: string): Promise<void>;

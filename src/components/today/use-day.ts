@@ -103,6 +103,7 @@ export function useDay(date: string) {
   });
 
   return {
+    date,
     loading,
     log,
     workouts,

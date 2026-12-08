@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarCheck2, Flame, Home, Rss, Trophy, User } from "lucide-react";
+import { CalendarCheck2, Flame, Home, Rss, Sparkles, Trophy, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useApp } from "./app-provider";
 import { DemoBanner } from "./demo-banner";
@@ -10,6 +10,7 @@ import { ReminderScheduler } from "./reminders";
 const NAV = [
   { href: "/today", label: "Today", icon: Home },
   { href: "/progress", label: "Progress", icon: CalendarCheck2 },
+  { href: "/coach", label: "Coach", icon: Sparkles },
   { href: "/feed", label: "Feed", icon: Rss },
   { href: "/squad", label: "Squad", icon: Trophy },
   { href: "/me", label: "Me", icon: User },
@@ -62,12 +63,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile bottom nav */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/85 backdrop-blur-xl lg:hidden" aria-label="Primary">
-        <div className="mx-auto grid max-w-lg grid-cols-5">
+        <div className="mx-auto grid max-w-lg grid-cols-6">
           {NAV.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              className={cn("flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold uppercase tracking-wider transition", active(href) ? "text-fg" : "text-dim")}
+              className={cn("flex flex-col items-center gap-1 py-2.5 text-[9.5px] font-semibold uppercase tracking-wide transition", active(href) ? "text-fg" : "text-dim")}
             >
               <Icon className={cn("size-[22px]", active(href) && "text-volt")} strokeWidth={active(href) ? 2.4 : 2} />
               {label}

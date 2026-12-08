@@ -1,17 +1,19 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { BookOpen, Check, ChevronRight, Droplets, Minus, Moon, Plus, Scale, Trash2, Beef } from "lucide-react";
+import { BookOpen, Camera, Check, ChevronRight, Droplets, Minus, Moon, Plus, Scale, Trash2, Beef } from "lucide-react";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Bar } from "@/components/ui/ring";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { Spinner } from "@/components/ui/misc";
 import { useApp } from "@/components/app/app-provider";
 import type { TaskStatus } from "@/lib/challenge";
 import type { LogPatch } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
 import type { DayData } from "./use-day";
+import { ProofPhoto, useProofCapture } from "./proof";
 
 // ---------------------------------------------------------------------
 // Checklist
@@ -20,14 +22,21 @@ export function Checklist({ day, readOnly }: { day: DayData; readOnly?: boolean 
   const { tasks } = day.evaluation;
   const core = tasks.filter((t) => t.group === "core");
   const life = tasks.filter((t) => t.group === "lifestyle");
+  const proof = useProofCapture(day, day.date);
 
   function toggle(t: TaskStatus) {
     if (readOnly) return;
+    if (t.key === "bed") {
+      if (t.done) day.patch({ bed_made: false });
+      else if (day.log?.proofs?.bed) day.patch({ bed_made: true });
+      else proof.capture("bed", { bed_made: true });
+      return;
+    }
     if (t.input !== "toggle") {
       if (t.anchor) document.getElementById(t.anchor)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    const map: Record<string, keyof LogPatch> = { diet: "diet_ok", creatine: "creatine", bed: "bed_made", no_social: "no_social_am" };
+    const map: Record<string, keyof LogPatch> = { diet: "diet_ok", clean: "clean_ok", creatine: "creatine", no_social: "no_social_am" };
     if (t.key.startsWith("custom:")) {
       const id = t.key.slice(7);
       day.patch({ custom: { ...(day.log?.custom ?? {}), [id]: !t.done } });
@@ -38,6 +47,7 @@ export function Checklist({ day, readOnly }: { day: DayData; readOnly?: boolean 
 
   return (
     <Card className="p-0" id="checklist">
+      {proof.element}
       <div className="flex items-center justify-between px-5 pt-5">
         <h2 className="font-display text-lg font-bold">Core standard</h2>
         <span className="text-xs font-semibold text-muted tabular">
@@ -46,7 +56,7 @@ export function Checklist({ day, readOnly }: { day: DayData; readOnly?: boolean 
       </div>
       <ul className="mt-2">
         {core.map((t) => (
-          <TaskRow key={t.key} t={t} onClick={() => toggle(t)} readOnly={readOnly} />
+          <TaskRow key={t.key} t={t} onClick={() => toggle(t)} readOnly={readOnly} busy={proof.busy === t.proof && !!t.proof} />
         ))}
       </ul>
       {life.length > 0 && (
@@ -59,7 +69,7 @@ export function Checklist({ day, readOnly }: { day: DayData; readOnly?: boolean 
           </div>
           <ul className="mt-2 pb-2">
             {life.map((t) => (
-              <TaskRow key={t.key} t={t} onClick={() => toggle(t)} readOnly={readOnly} />
+              <TaskRow key={t.key} t={t} onClick={() => toggle(t)} readOnly={readOnly} busy={proof.busy === t.proof && !!t.proof} />
             ))}
           </ul>
         </>
@@ -68,7 +78,7 @@ export function Checklist({ day, readOnly }: { day: DayData; readOnly?: boolean 
   );
 }
 
-function TaskRow({ t, onClick, readOnly }: { t: TaskStatus; onClick: () => void; readOnly?: boolean }) {
+function TaskRow({ t, onClick, readOnly, busy }: { t: TaskStatus; onClick: () => void; readOnly?: boolean; busy?: boolean }) {
   return (
     <li className="flex items-center pr-5">
       <button
@@ -91,7 +101,13 @@ function TaskRow({ t, onClick, readOnly }: { t: TaskStatus; onClick: () => void;
           <span className={cn("block font-semibold", t.done && "text-muted line-through decoration-volt/60")}>{t.label}</span>
           <span className="block text-xs text-muted">{t.detail}</span>
         </span>
-        {t.input !== "toggle" && !readOnly && <ChevronRight className="size-4 text-dim" />}
+        {busy ? (
+          <Spinner className="size-4" />
+        ) : t.proof && !t.done && !readOnly ? (
+          <Camera className="size-4 text-volt" aria-label="Photo required" />
+        ) : (
+          t.input !== "toggle" && !readOnly && <ChevronRight className="size-4 text-dim" />
+        )}
       </button>
       {t.key === "diet" && (
         <Link href="/diet" className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted hover:text-fg">
@@ -260,7 +276,7 @@ export function ReadingCard({ day, readOnly }: { day: DayData; readOnly?: boolea
           {pages}
           <span className="text-lg text-muted"> / {target} pages</span>
         </p>
-        {pages >= target && <span className="mb-2 text-xs font-semibold uppercase tracking-wider text-volt">Done</span>}
+        {pages >= target && day.log?.proofs?.reading && <span className="mb-2 text-xs font-semibold uppercase tracking-wider text-volt">Done</span>}
       </div>
       <Bar value={pages / target} className="mt-3" />
       {!readOnly && (
@@ -275,6 +291,7 @@ export function ReadingCard({ day, readOnly }: { day: DayData; readOnly?: boolea
           ))}
         </div>
       )}
+      <ProofPhoto day={day} date={day.date} k="reading" readOnly={readOnly} />
       <p className="mt-3 text-xs text-dim">Nonfiction only. Physical or e-book — audiobooks don&apos;t count.</p>
     </Card>
   );
