@@ -15,7 +15,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { Ring } from "@/components/ui/ring";
 import { useToast } from "@/components/ui/toast";
 import { useApp } from "@/components/app/app-provider";
-import { JOURNAL_PROMPTS, MIN_WORKOUT, RUSH_PASSES, isCardio, isLift, workoutChecks } from "@/lib/challenge";
+import { JOURNAL_PROMPTS, MIN_WORKOUT, RUSH_PASSES, dayNumber, isCardio, isLift, workoutChecks } from "@/lib/challenge";
+import { haptic } from "@/components/ui/motion";
 import { PRESET_KEY } from "@/lib/coach";
 import { ageOn, formatDate, hhmmInTz, timeInTz, zonedToIso } from "@/lib/dates";
 import { compressImage } from "@/lib/image";
@@ -303,10 +304,30 @@ export function ToggleRow({ icon, label, hint, checked, onChange }: { icon?: Rea
 // Progress photo
 // ---------------------------------------------------------------------
 export function PhotoCard({ day, date, readOnly }: { day: DayData; date: string; readOnly?: boolean }) {
-  const { api } = useApp();
+  const { api, me } = useApp();
   const toast = useToast();
   const [urls, setUrls] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
+  const [sharing, setSharing] = React.useState(false);
+  const latest = day.photos[day.photos.length - 1];
+  const start = me.challenge?.start_date ?? me.group?.start_date ?? null;
+
+  async function shareLatest() {
+    if (!latest || !me.group || sharing) return;
+    setSharing(true);
+    try {
+      const n = start ? dayNumber(start, date) : null;
+      if (!latest.shared) await api.setPhotoShared(latest.id, true);
+      await api.createPost({ group_id: me.group.id, kind: "photo", body: n ? `Day ${n} progress 📸` : "Progress 📸", photo_id: latest.id, meta: n ? { day: n } : {} });
+      await day.reload();
+      haptic(15);
+      toast("Shared with your squad 🔥");
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      setSharing(false);
+    }
+  }
 
   React.useEffect(() => {
     const paths = day.photos.map((p) => p.storage_path);
@@ -364,7 +385,18 @@ export function PhotoCard({ day, date, readOnly }: { day: DayData; date: string;
           </label>
         )}
       </div>
-      <p className="mt-3 text-xs text-dim">Only you can see your photos. Share individual shots from the gallery if you want to.</p>
+      {!readOnly && latest && me.group && (
+        latest.shared ? (
+          <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-volt">
+            <Check className="size-3.5" /> Latest photo shared with your squad
+          </p>
+        ) : (
+          <Button size="sm" variant="secondary" className="mt-3 w-full" loading={sharing} onClick={shareLatest}>
+            <Share2 /> Share this photo to the squad feed
+          </Button>
+        )
+      )}
+      <p className="mt-3 text-xs text-dim">Photos are private until you share one. Sharing only posts that one photo.</p>
     </Card>
   );
 }

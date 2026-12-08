@@ -28,8 +28,15 @@ import type {
 
 type Res<T> = { data: T | null; error: PostgrestError | null };
 
+/** Turns "the database is behind the app" errors into something a person can act on. */
+function friendly(message: string) {
+  if (/schema cache|does not exist|violates check constraint "(workouts_type_check|daily_logs_study_min_check)"/i.test(message))
+    return `The database needs its latest update (run the newest SQL in Supabase). Details: ${message}`;
+  return message;
+}
+
 function must<T>(res: Res<T>): T {
-  if (res.error) throw new Error(res.error.message);
+  if (res.error) throw new Error(friendly(res.error.message));
   return res.data as T;
 }
 
@@ -263,7 +270,14 @@ export function createSupabaseApi(): Api {
     },
     async addWorkout(input) {
       const id = await me();
-      return must<Workout>(await sb.from("workouts").insert({ ...input, user_id: id }).select("*").single());
+      const res = await sb.from("workouts").insert({ ...input, user_id: id }).select("*").single();
+      // Databases that haven't run migration 0004 don't know the "cardio" type yet.
+      // Save it as "other" (which also counts as cardio) instead of failing.
+      if (res.error && /workouts_type_check/.test(res.error.message) && input.type === "cardio") {
+        const notes = input.notes ? `Cardio · ${input.notes}` : "Cardio";
+        return must<Workout>(await sb.from("workouts").insert({ ...input, type: "other", notes, user_id: id }).select("*").single());
+      }
+      return must<Workout>(res);
     },
     async deleteWorkout(id) {
       must(await sb.from("workouts").delete().eq("id", id));

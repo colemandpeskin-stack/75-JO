@@ -16,7 +16,8 @@ import { relativeTime } from "@/lib/dates";
 import { REACTIONS, type Comment, type Post, type PostKind, type Reaction } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
 import { ExerciseList } from "@/components/today/exercises";
-import type { Exercise } from "@/lib/api/types";
+import type { Exercise, WorkoutType } from "@/lib/api/types";
+import { isCardio, isLift } from "@/lib/challenge";
 
 const KINDS: { value: PostKind; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { value: "text", label: "Update", icon: Megaphone },
@@ -272,7 +273,8 @@ function PostCard({ post, urls, onChange }: { post: Post; urls: Record<string, s
         <div className="mx-4 mb-3 flex gap-2 text-xs">
           <span className="rounded-full bg-surface-2 px-3 py-1 font-semibold capitalize">{String(post.meta.type)}</span>
           <span className="rounded-full bg-surface-2 px-3 py-1 font-semibold">{post.meta.duration} min</span>
-          {post.meta.outdoor === true && <span className="rounded-full bg-flame/15 px-3 py-1 font-semibold text-flame">Outdoor</span>}
+          {isLift(post.meta.type as WorkoutType) && <span className="rounded-full bg-volt/15 px-3 py-1 font-semibold text-volt">Lift</span>}
+          {isCardio(post.meta.type as WorkoutType) && post.meta.type !== "cardio" && <span className="rounded-full bg-flame/15 px-3 py-1 font-semibold text-flame">Cardio</span>}
         </div>
       )}
       {post.kind === "workout" && Array.isArray(post.meta.exercises) && post.meta.exercises.length > 0 && (
