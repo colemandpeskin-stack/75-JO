@@ -32,6 +32,10 @@
     0% { transform: scale(0.6); }
     100% { transform: scale(1); }
   }
+  @keyframes glow {
+    0%, 100% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.92); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  }
   @keyframes pulse-volt {
     0%, 100% { box-shadow: 0 0 0 0 rgb(44 245 139 / 0.35); }
     50% { box-shadow: 0 0 0 8px rgb(44 245 139 / 0); }

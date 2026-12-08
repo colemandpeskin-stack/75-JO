@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useApp } from "./app-provider";
 import { DemoBanner } from "./demo-banner";
 import { ReminderScheduler } from "./reminders";
+import { DailyQuote } from "./daily-quote";
 
 const NAV = [
   { href: "/today", label: "Today", icon: Home },
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh">
       {api.mode === "demo" && <DemoBanner />}
       <ReminderScheduler />
+      <DailyQuote />
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-bg px-5 py-8 lg:flex">
         <Link href="/today" className="font-display text-3xl font-black tracking-tight">
