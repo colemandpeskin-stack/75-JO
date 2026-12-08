@@ -42,6 +42,8 @@ function must<T>(res: Res<T>): T {
 
 const PROFILE_COLS = "id, username, display_name, avatar_url, is_demo";
 
+const unknownProfile = (id: string): Profile => ({ id, username: null, display_name: "Squad member", avatar_url: null, is_demo: false });
+
 type UrlCache = Map<string, { url: string; exp: number }>;
 
 async function signedUrls(sb: SupabaseClient, bucket: string, paths: string[], cache: UrlCache) {
@@ -75,6 +77,13 @@ export function createSupabaseApi(): Api {
     const id = data.session?.user.id;
     if (!id) throw new Error("You're signed out. Please sign in again.");
     return id;
+  }
+
+  async function profilesById(ids: string[]) {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return new Map<string, Profile>();
+    const { data } = await sb.from("profiles").select(PROFILE_COLS).in("id", unique);
+    return new Map(((data ?? []) as Profile[]).map((p) => [p.id, p]));
   }
 
   async function upload(bucket: string, path: string, file: Blob) {
@@ -196,10 +205,10 @@ export function createSupabaseApi(): Api {
       const [rows, starts] = await Promise.all([
         sb
           .from("group_members")
-          .select(`user_id, role, joined_at, profile:profiles(${PROFILE_COLS})`)
+          .select("user_id, role, joined_at")
           .eq("group_id", groupId)
           .order("joined_at")
-          .then((r) => must<{ user_id: string; role: "admin" | "member"; joined_at: string; profile: Profile | Profile[] }[]>(r)),
+          .then((r) => must<{ user_id: string; role: "admin" | "member"; joined_at: string }[]>(r)),
         sb
           .from("challenges")
           .select("user_id, start_date")
@@ -207,12 +216,13 @@ export function createSupabaseApi(): Api {
           .then((r) => must<{ user_id: string; start_date: string }[]>(r)),
       ]);
       const startMap = new Map(starts.map((s) => [s.user_id, s.start_date]));
+      const profiles = await profilesById(rows.map((r) => r.user_id));
       return rows.map(
         (r): Member => ({
           user_id: r.user_id,
           role: r.role,
           joined_at: r.joined_at,
-          profile: Array.isArray(r.profile) ? r.profile[0]! : r.profile,
+          profile: profiles.get(r.user_id) ?? unknownProfile(r.user_id),
           start_date: startMap.get(r.user_id) ?? null,
         }),
       );
@@ -349,36 +359,40 @@ export function createSupabaseApi(): Api {
       must(await sb.rpc("use_rush_pass", { p_date: date }));
     },
 
+    // Built from plain queries (no PostgREST joins), so it works even if the
+    // database's relationship cache is stale or a foreign key is missing.
     async getFeed(groupId, before, limit = 30) {
-      type Row = Omit<Post, "author" | "photo_path" | "comment_count"> & {
-        photo_id: string | null;
-        author: Profile | Profile[];
-        photo: { storage_path: string } | { storage_path: string }[] | null;
-        comments: { count: number }[];
-      };
-      let q = sb
-        .from("posts")
-        .select(`*, author:profiles(${PROFILE_COLS}), photo:photos(storage_path), reactions(emoji, user_id), comments(count)`)
-        .eq("group_id", groupId);
+      type Row = Omit<Post, "author" | "photo_path" | "comment_count" | "reactions"> & { photo_id: string | null };
+      let q = sb.from("posts").select("id, group_id, user_id, kind, body, media_path, photo_id, meta, created_at").eq("group_id", groupId);
       if (before) q = q.lt("created_at", before);
       const rows = must<Row[]>(await q.order("created_at", { ascending: false }).limit(limit));
-      return rows.map((r) => {
-        const photo = Array.isArray(r.photo) ? r.photo[0] : r.photo;
-        return {
-          id: r.id,
-          group_id: r.group_id,
-          user_id: r.user_id,
-          kind: r.kind,
-          body: r.body,
-          media_path: r.media_path,
-          photo_path: photo?.storage_path ?? null,
-          meta: r.meta ?? {},
-          created_at: r.created_at,
-          author: Array.isArray(r.author) ? r.author[0]! : r.author,
-          reactions: r.reactions ?? [],
-          comment_count: r.comments?.[0]?.count ?? 0,
-        };
-      });
+      if (!rows.length) return [];
+
+      const postIds = rows.map((r) => r.id);
+      const photoIds = [...new Set(rows.map((r) => r.photo_id).filter((x): x is string => !!x))];
+      const [profiles, photos, reactions, comments] = await Promise.all([
+        profilesById(rows.map((r) => r.user_id)),
+        photoIds.length
+          ? sb.from("photos").select("id, storage_path").in("id", photoIds).then((r) => r.data ?? [])
+          : Promise.resolve([] as { id: string; storage_path: string }[]),
+        sb.from("reactions").select("post_id, emoji, user_id").in("post_id", postIds).then((r) => r.data ?? []),
+        sb.from("comments").select("post_id").in("post_id", postIds).then((r) => r.data ?? []),
+      ]);
+      const photoPath = new Map(photos.map((p) => [p.id, p.storage_path]));
+      return rows.map((r) => ({
+        id: r.id,
+        group_id: r.group_id,
+        user_id: r.user_id,
+        kind: r.kind,
+        body: r.body,
+        media_path: r.media_path,
+        photo_path: r.photo_id ? photoPath.get(r.photo_id) ?? null : null,
+        meta: r.meta ?? {},
+        created_at: r.created_at,
+        author: profiles.get(r.user_id) ?? unknownProfile(r.user_id),
+        reactions: reactions.filter((x) => x.post_id === r.id).map(({ emoji, user_id }) => ({ emoji: emoji as Reaction, user_id })),
+        comment_count: comments.filter((c) => c.post_id === r.id).length,
+      }));
     },
     async createPost(input) {
       const id = await me();
@@ -397,10 +411,11 @@ export function createSupabaseApi(): Api {
       }
     },
     async getComments(postId) {
-      const rows = must<(Omit<Comment, "author"> & { author: Profile | Profile[] })[]>(
-        await sb.from("comments").select(`*, author:profiles(${PROFILE_COLS})`).eq("post_id", postId).order("created_at"),
+      const rows = must<Omit<Comment, "author">[]>(
+        await sb.from("comments").select("id, post_id, user_id, body, created_at").eq("post_id", postId).order("created_at"),
       );
-      return rows.map((r) => ({ ...r, author: Array.isArray(r.author) ? r.author[0]! : r.author }));
+      const profiles = await profilesById(rows.map((r) => r.user_id));
+      return rows.map((r) => ({ ...r, author: profiles.get(r.user_id) ?? unknownProfile(r.user_id) }));
     },
     async addComment(postId, body) {
       const id = await me();
