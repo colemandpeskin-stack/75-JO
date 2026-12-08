@@ -12,6 +12,7 @@ import { ChirpsPanel } from "@/components/chirps/chirps";
 import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { compressImage } from "@/lib/image";
+import { useDraft } from "@/lib/use-draft";
 import { relativeTime } from "@/lib/dates";
 import { REACTIONS, type Comment, type Post, type PostKind, type Reaction } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
@@ -38,6 +39,8 @@ const KIND_BADGE: Partial<Record<PostKind, { label: string; icon: React.Componen
   photo: { label: "Progress", icon: Camera, cls: "text-rush" },
 };
 
+const PAGE = 30;
+
 export function FeedView() {
   const { api, me } = useApp();
   const toast = useToast();
@@ -47,25 +50,79 @@ export function FeedView() {
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "chirps" ? "chirps" : "squad",
   );
 
-  const load = React.useCallback(async () => {
-    if (!me.group) return setPosts([]);
-    try {
-      const list = await api.getFeed(me.group.id);
-      setPosts(list);
+  const [hasMore, setHasMore] = React.useState(false);
+  const [loadingMore, setLoadingMore] = React.useState(false);
+
+  const addUrls = React.useCallback(
+    async (list: Post[]) => {
       const media = list.map((p) => p.media_path).filter((x): x is string => !!x);
       const photos = list.map((p) => p.photo_path).filter((x): x is string => !!x);
       const [a, b] = await Promise.all([
         media.length ? api.mediaUrls(media).catch(() => ({})) : {},
         photos.length ? api.photoUrls(photos).catch(() => ({})) : {},
       ]);
-      setUrls({ ...a, ...b });
+      setUrls((u) => ({ ...u, ...a, ...b }));
+    },
+    [api],
+  );
+
+  /** Fetches the newest page and merges it in, keeping any older pages already loaded. */
+  const load = React.useCallback(
+    async (quiet = false) => {
+      if (!me.group) return setPosts([]);
+      try {
+        const fresh = await api.getFeed(me.group.id, null, PAGE);
+        const oldest = fresh[fresh.length - 1]?.created_at;
+        setPosts((prev) => {
+          if (!prev || fresh.length < PAGE) {
+            setHasMore(fresh.length === PAGE);
+            return fresh;
+          }
+          return [...fresh, ...prev.filter((p) => oldest && p.created_at < oldest)];
+        });
+        setHasMore((h) => h || fresh.length === PAGE);
+        await addUrls(fresh);
+      } catch (e) {
+        if (!quiet) toast(errorMessage(e), "error");
+        setPosts((p) => p ?? []);
+      }
+    },
+    [api, me.group, toast, addUrls],
+  );
+
+  async function loadOlder() {
+    if (!me.group || !posts?.length || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const older = await api.getFeed(me.group.id, posts[posts.length - 1]!.created_at, PAGE);
+      setPosts((prev) => {
+        const ids = new Set((prev ?? []).map((p) => p.id));
+        return [...(prev ?? []), ...older.filter((p) => !ids.has(p.id))];
+      });
+      setHasMore(older.length === PAGE);
+      await addUrls(older);
     } catch (e) {
       toast(errorMessage(e), "error");
-      setPosts([]);
+    } finally {
+      setLoadingMore(false);
     }
-  }, [api, me.group, toast]);
+  }
+
   React.useEffect(() => {
     load();
+  }, [load]);
+
+  // keep the feed current: refresh when you come back to the app and every 20s while it's open
+  React.useEffect(() => {
+    const refresh = () => document.visibilityState === "visible" && load(true);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    const id = setInterval(refresh, 20000);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+      clearInterval(id);
+    };
   }, [load]);
 
   if (!me.group)
@@ -107,7 +164,18 @@ export function FeedView() {
       {posts.length === 0 ? (
         <Empty icon={<Sun className="size-7" />} title="Quiet in here" body="Be the first to post. Share a workout, a meal, or hype up your squad." />
       ) : (
-        posts.map((p) => <PostCard key={p.id} post={p} urls={urls} onChange={load} />)
+        <>
+          {posts.map((p) => (
+            <PostCard key={p.id} post={p} urls={urls} onChange={load} onDeleted={() => setPosts((list) => list?.filter((x) => x.id !== p.id) ?? null)} />
+          ))}
+          {hasMore ? (
+            <Button variant="secondary" className="w-full" loading={loadingMore} onClick={loadOlder}>
+              Load older posts
+            </Button>
+          ) : (
+            posts.length > 3 && <p className="text-center text-xs text-dim">That&apos;s everything. You&apos;re all caught up from day one.</p>
+          )}
+        </>
       )}
       <p className="pb-4 text-center text-xs text-dim">Nothing is posted automatically. Journals, weight and photos stay private unless you share them.</p>
         </>
@@ -120,7 +188,7 @@ function Composer({ onPosted }: { onPosted: () => void | Promise<void> }) {
   const { api, me } = useApp();
   const toast = useToast();
   const [kind, setKind] = React.useState<PostKind>("text");
-  const [body, setBody] = React.useState("");
+  const [body, setBody, clearBody] = useDraft(`post:${me.group?.id ?? "none"}`);
   const [file, setFile] = React.useState<File | null>(null);
   const [preview, setPreview] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -146,7 +214,7 @@ function Composer({ onPosted }: { onPosted: () => void | Promise<void> }) {
         }
       }
       await api.createPost({ group_id: me.group.id, kind, body: body.trim().slice(0, 1000), media_path });
-      setBody("");
+      clearBody();
       setFile(null);
       setKind("text");
       haptic(15);
@@ -207,7 +275,7 @@ function Composer({ onPosted }: { onPosted: () => void | Promise<void> }) {
   );
 }
 
-function PostCard({ post, urls, onChange }: { post: Post; urls: Record<string, string>; onChange: () => void }) {
+function PostCard({ post, urls, onChange, onDeleted }: { post: Post; urls: Record<string, string>; onChange: () => void; onDeleted: () => void }) {
   const { api, session, isAdmin } = useApp();
   const toast = useToast();
   const [reactions, setReactions] = React.useState(post.reactions);
@@ -234,6 +302,7 @@ function PostCard({ post, urls, onChange }: { post: Post; urls: Record<string, s
     if (!confirm("Delete this post?")) return;
     try {
       await api.deletePost(post.id);
+      onDeleted();
       onChange();
     } catch (e) {
       toast(errorMessage(e), "error");
@@ -318,7 +387,7 @@ function Comments({ postId, onCount }: { postId: string; onCount: (n: number) =>
   const { api, session } = useApp();
   const toast = useToast();
   const [list, setList] = React.useState<Comment[] | null>(null);
-  const [body, setBody] = React.useState("");
+  const [body, setBody, clearBody] = useDraft(`comment:${postId}`);
   const [busy, setBusy] = React.useState(false);
 
   const load = React.useCallback(async () => {
@@ -336,7 +405,7 @@ function Comments({ postId, onCount }: { postId: string; onCount: (n: number) =>
     setBusy(true);
     try {
       await api.addComment(postId, body);
-      setBody("");
+      clearBody();
       await load();
     } catch (err) {
       toast(errorMessage(err), "error");

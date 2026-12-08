@@ -631,11 +631,12 @@ export function createDemoApi(): Api {
         recompute(d, date);
       }),
 
-    getFeed: () =>
+    getFeed: (_gid, before, limit = 30) =>
       read((d) =>
         d.posts
-          .slice()
+          .filter((p) => !before || p.created_at < before)
           .sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .slice(0, limit)
           .map((p) => ({
             ...p,
             photo_path: p.photo_id ? d.photos.find((x) => x.id === p.photo_id)?.storage_path ?? null : null,
@@ -667,7 +668,8 @@ export function createDemoApi(): Api {
         return structuredClone(d.split);
       }),
     deleteSplit: () => mutate((d) => void (d.split = null)),
-    getChirps: () => read((d) => [...d.chirps].sort((a, b) => b.created_at.localeCompare(a.created_at))),
+    getChirps: (_gid, before, limit = 50) =>
+      read((d) => d.chirps.filter((c) => !before || c.created_at < before).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit)),
     deleteChirp: (id) => mutate((d) => void (d.chirps = d.chirps.filter((c) => c.id !== id))),
     chirpPreview: async (code) => {
       const g = db.group;

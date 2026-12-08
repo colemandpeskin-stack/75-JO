@@ -81,13 +81,30 @@ export function ChirpsPanel() {
   const toast = useToast();
   const [chirps, setChirps] = React.useState<Chirp[] | null>(null);
   const [members, setMembers] = React.useState<Member[]>([]);
+  const [hasMore, setHasMore] = React.useState(false);
+  const [loadingMore, setLoadingMore] = React.useState(false);
   const g = me.group;
+
+  async function loadOlder() {
+    if (!g || !chirps?.length) return;
+    setLoadingMore(true);
+    try {
+      const older = await api.getChirps(g.id, chirps[chirps.length - 1]!.created_at, 50);
+      setChirps((list) => [...(list ?? []), ...older]);
+      setHasMore(older.length === 50);
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   const load = React.useCallback(async () => {
     if (!g) return;
     try {
       const [c, m] = await Promise.all([api.getChirps(g.id), api.getMembers(g.id)]);
       setChirps(c);
+      setHasMore(c.length === 50);
       setMembers(m);
     } catch (e) {
       toast(errorMessage(e), "error");
@@ -153,6 +170,11 @@ export function ChirpsPanel() {
             </Card>
           );
         })
+      )}
+      {hasMore && (
+        <Button variant="secondary" className="w-full" loading={loadingMore} onClick={loadOlder}>
+          Load older chirps
+        </Button>
       )}
       <p className="pb-4 text-center text-xs text-dim">Chirps come from people outside the squad. {isAdmin ? "You can delete any chirp, or turn chirps off in squad settings." : "You can delete chirps aimed at you."}</p>
     </div>

@@ -307,7 +307,7 @@ function SquadPhotos() {
   React.useEffect(() => {
     if (!me.group) return;
     api
-      .getFeed(me.group.id)
+      .getFeed(me.group.id, null, 300)
       .then(async (list) => {
         const photos = list.filter((p) => p.photo_path);
         setPosts(photos);

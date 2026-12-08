@@ -349,21 +349,19 @@ export function createSupabaseApi(): Api {
       must(await sb.rpc("use_rush_pass", { p_date: date }));
     },
 
-    async getFeed(groupId) {
+    async getFeed(groupId, before, limit = 30) {
       type Row = Omit<Post, "author" | "photo_path" | "comment_count"> & {
         photo_id: string | null;
         author: Profile | Profile[];
         photo: { storage_path: string } | { storage_path: string }[] | null;
         comments: { count: number }[];
       };
-      const rows = must<Row[]>(
-        await sb
-          .from("posts")
-          .select(`*, author:profiles(${PROFILE_COLS}), photo:photos(storage_path), reactions(emoji, user_id), comments(count)`)
-          .eq("group_id", groupId)
-          .order("created_at", { ascending: false })
-          .limit(60),
-      );
+      let q = sb
+        .from("posts")
+        .select(`*, author:profiles(${PROFILE_COLS}), photo:photos(storage_path), reactions(emoji, user_id), comments(count)`)
+        .eq("group_id", groupId);
+      if (before) q = q.lt("created_at", before);
+      const rows = must<Row[]>(await q.order("created_at", { ascending: false }).limit(limit));
       return rows.map((r) => {
         const photo = Array.isArray(r.photo) ? r.photo[0] : r.photo;
         return {
@@ -432,8 +430,10 @@ export function createSupabaseApi(): Api {
       const id = await me();
       must(await sb.from("splits").delete().eq("user_id", id));
     },
-    async getChirps(groupId) {
-      return must<Chirp[]>(await sb.from("chirps").select("*").eq("group_id", groupId).order("created_at", { ascending: false }).limit(100));
+    async getChirps(groupId, before, limit = 50) {
+      let q = sb.from("chirps").select("*").eq("group_id", groupId);
+      if (before) q = q.lt("created_at", before);
+      return must<Chirp[]>(await q.order("created_at", { ascending: false }).limit(limit));
     },
     async deleteChirp(id) {
       must(await sb.from("chirps").delete().eq("id", id));

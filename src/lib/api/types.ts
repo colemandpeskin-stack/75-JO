@@ -387,7 +387,8 @@ export interface Api {
   getRushPasses(): Promise<RushPass[]>;
   useRushPass(date: string): Promise<void>;
   // social
-  getFeed(groupId: string): Promise<Post[]>;
+  /** Newest first. Pass `before` (a created_at) to page back through older posts. */
+  getFeed(groupId: string, before?: string | null, limit?: number): Promise<Post[]>;
   createPost(input: PostInput): Promise<void>;
   deletePost(id: string): Promise<void>;
   setReaction(postId: string, emoji: Reaction, on: boolean): Promise<void>;
@@ -401,7 +402,7 @@ export interface Api {
   saveSplit(split: SplitInput): Promise<Split>;
   deleteSplit(): Promise<void>;
 
-  getChirps(groupId: string): Promise<Chirp[]>;
+  getChirps(groupId: string, before?: string | null, limit?: number): Promise<Chirp[]>;
   deleteChirp(id: string): Promise<void>;
   /** Public: works without an account. */
   chirpPreview(code: string): Promise<ChirpPreview | null>;
