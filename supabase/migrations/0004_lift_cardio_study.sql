@@ -7,6 +7,10 @@
 -- Safe to run more than once.
 -- =====================================================================
 
+-- (from 0003, repeated so this file also works on its own)
+alter table public.daily_logs add column if not exists clean_ok boolean not null default false;
+alter table public.daily_logs add column if not exists proofs jsonb not null default '{}'::jsonb;
+
 alter table public.daily_logs add column if not exists study_min int not null default 0;
 alter table public.daily_logs drop constraint if exists daily_logs_study_min_check;
 alter table public.daily_logs add constraint daily_logs_study_min_check check (study_min between 0 and 1440);
