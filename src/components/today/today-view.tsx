@@ -1,5 +1,7 @@
 "use client";
 import * as React from "react";
+import { CountFromZero, CountUp } from "@/components/ui/motion";
+import { LockInCelebration } from "./celebration";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, CloudOff, Flame, Loader2, Sparkles, Trophy, CalendarClock, BookOpen, Utensils } from "lucide-react";
@@ -39,6 +41,16 @@ function DayView({ date, start }: { date: string; start: string }) {
   const n = dayNumber(start, date);
   const isToday = date === today;
 
+  // celebrate the moment the core standard flips to complete (not on page load)
+  const [celebrate, setCelebrate] = React.useState(false);
+  const prevCore = React.useRef<boolean | null>(null);
+  const coreNow = day.evaluation.coreComplete;
+  React.useEffect(() => {
+    if (day.loading) return;
+    if (prevCore.current === false && coreNow && isToday) setCelebrate(true);
+    prevCore.current = coreNow;
+  }, [day.loading, coreNow, isToday]);
+
   const loadMeta = React.useCallback(() => {
     api.getLogs(start, today).then(setHistory).catch(() => {});
     api.getRushPasses().then(setPasses).catch(() => {});
@@ -56,7 +68,8 @@ function DayView({ date, start }: { date: string; start: string }) {
   const remaining = RUSH_PASSES - passes.length;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 stagger">
+      <LockInCelebration open={celebrate} onClose={() => setCelebrate(false)} day={n} streak={streaks.current} perfect={ev.done === ev.total} />
       {!isToday && (
         <Link href="/today" className="flex items-center gap-2 rounded-2xl border border-flame/30 bg-flame/10 px-4 py-3 text-sm font-semibold text-flame">
           <ArrowLeft className="size-4" /> Editing {formatLong(date)} · back to today
@@ -87,9 +100,9 @@ function DayView({ date, start }: { date: string; start: string }) {
       </header>
 
       <Card className="grid grid-cols-[auto_1fr] items-center gap-5 p-4 animate-rise">
-        <Ring value={ev.completion / 100} size={112} stroke={11} color={ev.coreComplete ? "var(--color-volt)" : "var(--color-fg)"}>
+        <Ring value={ev.completion / 100} size={112} stroke={11} color={ev.coreComplete ? "var(--color-volt)" : "var(--color-fg)"} glow={ev.coreComplete}>
           <div className="text-center">
-            <div className="font-display text-3xl font-black tabular">{Math.round(ev.completion)}%</div>
+            <CountUp value={ev.completion} suffix="%" className="block font-display text-3xl font-black tabular" />
             <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
               {ev.done}/{ev.total}
             </div>
@@ -130,7 +143,7 @@ function Stat({ icon, value, label, accent }: { icon: React.ReactNode; value: nu
   return (
     <div className="rounded-2xl bg-surface-2 px-2 py-3 text-center">
       <div className="flex justify-center">{icon}</div>
-      <div className={cn("mt-1 font-display text-3xl font-black leading-none tabular", accent)}>{value}</div>
+      <CountFromZero value={value} className={cn("mt-1 block font-display text-3xl font-black leading-none tabular", accent)} />
       <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</div>
     </div>
   );

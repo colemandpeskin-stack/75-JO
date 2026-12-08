@@ -87,7 +87,11 @@ export function DailyQuote() {
             </p>
             <p className="mt-1 text-xs text-muted">{formatDate(today, { weekday: "long", month: "long", day: "numeric" })}</p>
             <D.Title className="mt-8 font-display text-[2.6rem] font-black italic uppercase leading-[0.95] tracking-tight sm:text-6xl">
-              &ldquo;{quote}&rdquo;
+              {`“${quote}”`.split(" ").map((w, i) => (
+                <span key={i} className="inline-block animate-[word_0.55s_cubic-bezier(0.2,0.8,0.2,1)_both]" style={{ animationDelay: `${0.25 + i * 0.07}s` }}>
+                  {w}&nbsp;
+                </span>
+              ))}
             </D.Title>
             <D.Description className="sr-only">Daily motivation</D.Description>
             <button

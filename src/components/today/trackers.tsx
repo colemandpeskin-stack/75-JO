@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/misc";
+import { CountUp, haptic } from "@/components/ui/motion";
 import { useApp } from "@/components/app/app-provider";
 import type { TaskStatus } from "@/lib/challenge";
 import type { LogPatch } from "@/lib/api/types";
@@ -78,7 +79,20 @@ export function Checklist({ day, readOnly }: { day: DayData; readOnly?: boolean 
   );
 }
 
+const SPARK_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+
 function TaskRow({ t, onClick, readOnly, busy }: { t: TaskStatus; onClick: () => void; readOnly?: boolean; busy?: boolean }) {
+  // replay a burst each time this task flips to done (not on first render)
+  const prev = React.useRef(t.done);
+  const [burst, setBurst] = React.useState(0);
+  React.useEffect(() => {
+    if (!prev.current && t.done) {
+      setBurst((b) => b + 1);
+      haptic(14);
+    }
+    prev.current = t.done;
+  }, [t.done]);
+
   return (
     <li className="flex items-center pr-5">
       <button
@@ -90,15 +104,23 @@ function TaskRow({ t, onClick, readOnly, busy }: { t: TaskStatus; onClick: () =>
       >
         <span
           className={cn(
-            "grid size-7 shrink-0 place-items-center rounded-full border-2 transition-all",
-            t.done ? "border-volt bg-volt text-black animate-pop" : t.progress > 0 ? "border-volt/50" : "border-line",
+            "relative grid size-7 shrink-0 place-items-center rounded-full border-2 transition-all duration-300",
+            t.done ? "border-volt bg-volt text-black shadow-[0_0_14px_rgba(44,245,139,0.45)]" : t.progress > 0 ? "border-volt/50" : "border-line",
           )}
           style={!t.done && t.progress > 0 ? { background: `conic-gradient(rgb(44 245 139 / 0.35) ${t.progress * 360}deg, transparent 0)` } : undefined}
         >
-          {t.done && <Check className="size-4" strokeWidth={3} />}
+          {t.done && <Check key={burst} className="size-4 animate-check" strokeWidth={3} />}
+          {burst > 0 && (
+            <span key={`b${burst}`} aria-hidden className="pointer-events-none absolute inset-0">
+              <span className="absolute inset-0 rounded-full border-2 border-volt animate-burst" />
+              {SPARK_ANGLES.map((a, i) => (
+                <span key={a} className="spark" style={{ ["--a" as string]: `${a}deg`, background: i % 2 ? "var(--color-fg)" : undefined }} />
+              ))}
+            </span>
+          )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn("block font-semibold", t.done && "text-muted line-through decoration-volt/60")}>{t.label}</span>
+          <span className={cn("block font-semibold transition-colors duration-300", t.done && "text-muted line-through decoration-volt/60 decoration-2")}>{t.label}</span>
           <span className="block text-xs text-muted">{t.detail}</span>
         </span>
         {busy ? (
@@ -132,12 +154,29 @@ export function WaterCard({ day, readOnly }: { day: DayData; readOnly?: boolean 
       <SectionTitle action={<span className="text-xs text-muted">{Math.round((water / 128) * 100) / 100} gal</span>}>Water</SectionTitle>
       <div className="flex items-center gap-5">
         <div className="relative h-28 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-line bg-surface-2">
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1a8cff] to-[#5cc8ff] transition-[height] duration-700" style={{ height: `${pct * 100}%` }} />
-          <Droplets className="absolute left-1/2 top-2 size-4 -translate-x-1/2 text-white/70" />
+          <div
+            className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1a6dff] to-[#5cc8ff] transition-[height] duration-1000 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+            style={{ height: `${pct * 100}%` }}
+          >
+            {pct > 0 && pct < 1 && (
+              <svg className="absolute -top-2 left-0 h-3 w-[200%] animate-[wave_2.2s_linear_infinite]" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden>
+                <path d="M0 6 Q12.5 0 25 6 T50 6 T75 6 T100 6 T125 6 T150 6 T175 6 T200 6 V12 H0 Z" fill="#5cc8ff" />
+              </svg>
+            )}
+            {pct > 0.15 &&
+              [18, 46, 70].map((left, i) => (
+                <span
+                  key={left}
+                  className="absolute bottom-1 size-1.5 rounded-full bg-white/50 animate-[float_2.4s_ease-in-out_infinite]"
+                  style={{ left: `${left}%`, animationDelay: `${i * 0.6}s` }}
+                />
+              ))}
+          </div>
+          <Droplets className={cn("absolute left-1/2 top-2 size-4 -translate-x-1/2 transition-colors", pct >= 1 ? "text-white" : "text-white/70")} />
         </div>
         <div className="flex-1">
           <p className="font-display text-5xl font-black tabular">
-            {water}
+            <CountUp value={water} duration={600} />
             <span className="text-lg text-muted"> / {target} oz</span>
           </p>
           {!readOnly && (
@@ -273,7 +312,7 @@ export function ReadingCard({ day, readOnly }: { day: DayData; readOnly?: boolea
       <SectionTitle action={<BookOpen className="size-5 text-muted" />}>Reading</SectionTitle>
       <div className="flex items-end justify-between gap-4">
         <p className="font-display text-5xl font-black tabular">
-          {pages}
+          <CountUp value={pages} duration={600} />
           <span className="text-lg text-muted"> / {target} pages</span>
         </p>
         {pages >= target && day.log?.proofs?.reading && <span className="mb-2 text-xs font-semibold uppercase tracking-wider text-volt">Done</span>}

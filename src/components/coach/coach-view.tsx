@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Bar } from "@/components/ui/ring";
 import { Empty, FullPageSpinner, Segmented } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
+import { fireConfetti } from "@/components/ui/motion";
 import { addDays, formatDate } from "@/lib/dates";
 import {
   EXERCISE_NAMES, GOALS, MUSCLES, PRESET_KEY, SPLIT_LENGTH, SPLIT_STYLES, e1rm, generateSplit, insights, liftHistory, presetFromDay, splitDayIndex, suggestWeight, weeklySets,
@@ -46,7 +47,7 @@ export function CoachView() {
   if (split === undefined) return <FullPageSpinner />;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 stagger">
       <header>
         <Eyebrow className="flex items-center gap-1.5">
           <Sparkles className="size-3.5 text-volt" /> Splits · lifts · progress
@@ -90,7 +91,7 @@ function TodayTab({ split, workouts, onBuild }: { split: Split | null; workouts:
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 stagger">
       {!split || !day ? (
         <Card className="bg-gradient-to-br from-[#121a15] to-surface text-center">
           <Wand2 className="mx-auto size-8 text-volt" />
@@ -226,6 +227,7 @@ function SplitTab({ split, onSaved }: { split: Split | null; onSaved: () => Prom
       setDraft(null);
       setBuilding(false);
       toast("Split saved 💪");
+      fireConfetti({ count: 90, origin: { x: 0.5, y: 0.8 } });
     } catch (e) {
       toast(errorMessage(e), "error");
     } finally {

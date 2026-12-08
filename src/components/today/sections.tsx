@@ -630,8 +630,9 @@ export function DayCompleteCard({ dayNumber, date }: { dayNumber: number; date: 
 
   return (
     <Card className="relative overflow-hidden border-volt/40 bg-gradient-to-br from-[#0d2a1a] to-surface animate-rise">
-      <div className="absolute -right-8 -top-8 size-40 rounded-full bg-volt/20 blur-3xl" />
-      <PartyPopper className="size-7 text-volt" />
+      <div className="absolute -right-8 -top-8 size-40 rounded-full bg-volt/20 blur-3xl animate-[glow-soft_3s_ease-in-out_infinite]" />
+      <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-shine" aria-hidden />
+      <PartyPopper className="relative size-7 text-volt animate-float" />
       <p className="mt-3 font-display text-3xl font-black italic">Day {dayNumber} locked in.</p>
       <p className="mt-1 text-sm text-muted">{date === today ? "Every core standard done. That's how it's built." : "Every core standard done for this day."}</p>
       {me.group && date === today && (

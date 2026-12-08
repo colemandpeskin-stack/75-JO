@@ -58,7 +58,7 @@ export function MeView() {
   const started = !!me.challenge && me.challenge.start_date <= today;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 stagger">
       <header className="flex items-center gap-4">
         <label className="relative cursor-pointer">
           <Avatar name={me.profile.display_name} src={me.profile.avatar_url} size={72} />

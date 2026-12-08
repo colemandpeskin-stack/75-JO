@@ -22,11 +22,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={t.id}
             role="status"
             className={cn(
-              "pointer-events-auto flex max-w-md items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-medium shadow-xl backdrop-blur animate-rise",
+              "pointer-events-auto flex max-w-md items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-medium shadow-xl backdrop-blur animate-toast",
               t.tone === "ok" ? "border-volt/30 bg-[#0f1a14]/95 text-fg" : "border-danger/40 bg-[#1f1011]/95 text-fg",
             )}
           >
-            {t.tone === "ok" ? <CheckCircle2 className="size-4 text-volt" /> : <AlertTriangle className="size-4 text-danger" />}
+            {t.tone === "ok" ? <CheckCircle2 className="size-4 text-volt animate-check" /> : <AlertTriangle className="size-4 text-danger animate-check" />}
             {t.message}
           </div>
         ))}

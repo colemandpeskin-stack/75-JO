@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/misc";
+import { fireConfetti } from "@/components/ui/motion";
 import { relativeTime } from "@/lib/dates";
 import { cn, errorMessage } from "@/lib/utils";
 
@@ -59,6 +60,7 @@ export function ChirpView({ code }: { code: string }) {
       localStorage.setItem(NAME_KEY, name.trim());
       setBody("");
       setSent(true);
+      fireConfetti({ count: 80, origin: { x: 0.5, y: 0.7 } });
       setTimeout(() => setSent(false), 2500);
       await load();
     } catch (err) {

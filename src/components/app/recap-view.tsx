@@ -119,7 +119,7 @@ export function RecapView() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 stagger">
       <header>
         <Eyebrow>{data.finished ? "Challenge complete" : `Through day ${data.elapsed}`}</Eyebrow>
         <h1 className="font-display text-5xl font-black italic">{data.finished ? "You did it." : "Recap so far"}</h1>

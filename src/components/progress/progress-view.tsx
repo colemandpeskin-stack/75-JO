@@ -45,7 +45,7 @@ export function ProgressView() {
   const hours = Math.round(workouts.reduce((a, w) => a + w.duration_min, 0) / 6) / 10;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 stagger">
       <header className="flex items-end justify-between">
         <div>
           <Eyebrow>Your 80</Eyebrow>

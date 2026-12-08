@@ -81,7 +81,7 @@ export function FeedView() {
   if (!posts) return <FullPageSpinner />;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 stagger">
       <header>
         <Eyebrow>{me.group.name}</Eyebrow>
         <h1 className="font-display text-5xl font-black italic">Feed</h1>
@@ -275,9 +275,11 @@ function PostCard({ post, urls, onChange }: { post: Post; urls: Record<string, s
               onClick={() => toggle(e)}
               aria-pressed={on}
               aria-label={`React ${e}`}
-              className={cn("flex h-8 items-center gap-1 rounded-full border px-2.5 text-sm transition active:scale-90", on ? "border-volt/50 bg-volt/10" : "border-line", !n && !on && "opacity-60")}
+              className={cn("flex h-8 items-center gap-1 rounded-full border px-2.5 text-sm transition duration-200 active:scale-75", on ? "border-volt/50 bg-volt/10 shadow-[0_0_12px_rgba(44,245,139,0.25)]" : "border-line", !n && !on && "opacity-60")}
             >
-              {e}
+              <span key={on ? "on" : "off"} className={cn("inline-block", on && "animate-check")}>
+                {e}
+              </span>
               {n > 0 && <span className="text-xs font-semibold tabular">{n}</span>}
             </button>
           );

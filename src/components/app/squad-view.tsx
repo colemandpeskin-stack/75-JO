@@ -51,7 +51,7 @@ export function SquadView() {
   const g = me.group;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 stagger">
       <header className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <Avatar name={g.name} src={g.avatar_url} size={56} />
