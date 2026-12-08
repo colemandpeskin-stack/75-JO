@@ -9,6 +9,7 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { Avatar } from "@/components/ui/avatar";
 import { Ring } from "@/components/ui/ring";
@@ -237,7 +238,7 @@ function WorkoutDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Duration (min)">
-              <Input type="number" inputMode="numeric" min={1} max={600} value={duration} onChange={(e) => setDuration(Math.max(1, Math.min(600, Number(e.target.value) || 0)))} />
+              <NumberInput min={1} max={600} value={duration} onValueChange={setDuration} aria-label="Duration in minutes" />
             </Field>
             <Field label="Start time">
               <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />

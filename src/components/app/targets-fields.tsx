@@ -2,6 +2,7 @@
 import { Minus, Plus } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { NumberInput } from "@/components/ui/number-input";
 
 export interface Targets {
   protein_target: number;
@@ -41,8 +42,18 @@ function Stepper({
         <button type="button" aria-label={`Decrease ${label}`} onClick={() => set(value - step)} className="grid size-9 place-items-center rounded-full border border-line hover:bg-surface">
           <Minus className="size-4" />
         </button>
-        <div className="w-20 text-center font-display text-2xl font-bold tabular">
-          {value}
+        <div className="flex w-20 items-baseline justify-center">
+          <NumberInput
+            value={value}
+            min={min}
+            max={max}
+            decimal={step < 1}
+            commit="blur"
+            onValueChange={set}
+            aria-label={label}
+            unstyled
+            className="w-12 rounded-md bg-transparent text-center font-display text-2xl font-bold tabular outline-none focus:bg-surface focus:ring-2 focus:ring-volt/30"
+          />
           <span className="ml-0.5 text-xs font-semibold text-muted">{unit}</span>
         </div>
         <button type="button" aria-label={`Increase ${label}`} onClick={() => set(value + step)} className="grid size-9 place-items-center rounded-full border border-line hover:bg-surface">

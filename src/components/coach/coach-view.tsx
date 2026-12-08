@@ -9,6 +9,7 @@ import { useApp } from "@/components/app/app-provider";
 import { Card, Eyebrow, SectionTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Bar } from "@/components/ui/ring";
 import { Empty, FullPageSpinner, Segmented } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
@@ -494,15 +495,13 @@ function SplitEditor({
                 className="h-10 text-sm"
                 onChange={(ev) => setDay(i, { exercises: d.exercises.map((x, j) => (j === k ? { ...x, name: ev.target.value } : x)) })}
               />
-              <Input
-                type="number"
-                inputMode="numeric"
+              <NumberInput
                 value={e.sets}
                 min={1}
                 max={10}
                 aria-label="Sets"
                 className="h-10 px-2 text-center text-sm"
-                onChange={(ev) => setDay(i, { exercises: d.exercises.map((x, j) => (j === k ? { ...x, sets: Math.max(1, Math.min(10, Number(ev.target.value) || 1)) } : x)) })}
+                onValueChange={(n) => setDay(i, { exercises: d.exercises.map((x, j) => (j === k ? { ...x, sets: Math.round(n) } : x)) })}
               />
               <Input
                 value={e.reps}

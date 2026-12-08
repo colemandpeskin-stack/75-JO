@@ -1,6 +1,7 @@
 "use client";
 import { Plus, X } from "lucide-react";
 import type { Exercise } from "@/lib/api/types";
+import { NumberInput } from "@/components/ui/number-input";
 
 const COMMON = [
   "Bench press", "Incline bench press", "Overhead press", "Back squat", "Front squat", "Deadlift", "Romanian deadlift",
@@ -23,13 +24,15 @@ function Num({ label, value, onChange, max }: { label: string; value: number; on
   return (
     <label className="flex flex-col">
       <span className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</span>
-      <input
-        type="number"
-        inputMode="decimal"
+      <NumberInput
+        value={value}
         min={0}
         max={max}
-        value={value === 0 && label !== "Weight" ? "" : value}
-        onChange={(e) => onChange(Math.max(0, Math.min(max, Number(e.target.value) || 0)))}
+        decimal={label === "Weight"}
+        blankZero={label !== "Weight"}
+        aria-label={label}
+        onValueChange={onChange}
+        unstyled
         className="h-10 w-full rounded-lg border border-line bg-surface px-2 text-center text-[16px] tabular outline-none focus:border-volt/60"
       />
     </label>

@@ -6,6 +6,7 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { Bar } from "@/components/ui/ring";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { useToast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/misc";
 import { CountUp, haptic } from "@/components/ui/motion";
@@ -189,6 +190,7 @@ export function WaterCard({ day, readOnly }: { day: DayData; readOnly?: boolean 
               <Button size="sm" variant="ghost" onClick={() => set(water - 8)} aria-label="Remove 8 oz">
                 <Minus />
               </Button>
+              <ExactInput value={water} max={400} unit="oz" label="Water in ounces" onCommit={set} />
             </div>
           )}
         </div>
@@ -328,6 +330,7 @@ export function ReadingCard({ day, readOnly }: { day: DayData; readOnly?: boolea
               <Plus /> {n}
             </Button>
           ))}
+          <ExactInput value={pages} max={2000} unit="pg" label="Pages read" onCommit={set} />
         </div>
       )}
       <ProofPhoto day={day} date={day.date} k="reading" readOnly={readOnly} />
@@ -352,9 +355,24 @@ export function SleepWeightCard({ day, readOnly }: { day: DayData; readOnly?: bo
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
           <Moon className="size-4" /> Sleep
         </div>
-        <p className="mt-2 font-display text-4xl font-black tabular">
-          {sleep ?? "–"}
-          <span className="text-sm text-muted"> / {me.settings.sleep_target}h</span>
+        <p className="mt-2 flex items-baseline font-display text-4xl font-black tabular">
+          {readOnly ? (
+            (sleep ?? "–")
+          ) : (
+            <NumberInput
+              value={sleep}
+              min={0}
+              max={24}
+              decimal
+              commit="blur"
+              onValueChange={(v) => day.patch({ sleep_hours: Math.max(0, Math.min(24, Math.round(v * 4) / 4)) })}
+              placeholder="–"
+              aria-label="Hours slept"
+              unstyled
+              className="w-[2.6ch] min-w-0 bg-transparent font-display text-4xl font-black tabular outline-none placeholder:text-dim focus:w-[3.2ch]"
+            />
+          )}
+          <span className="ml-1 text-sm text-muted">/ {me.settings.sleep_target}h</span>
         </p>
         {!readOnly && (
           <div className="mt-3 flex gap-2">
@@ -391,5 +409,25 @@ export function SleepWeightCard({ day, readOnly }: { day: DayData; readOnly?: bo
         <p className="mt-3 text-[11px] text-dim">Optional · private · never ranked</p>
       </Card>
     </div>
+  );
+}
+
+/** Small box to type an exact total (e.g. 23 pages) instead of tapping +1s. */
+function ExactInput({ value, max, unit, label, onCommit }: { value: number; max: number; unit: string; label: string; onCommit: (n: number) => void }) {
+  return (
+    <label className="flex h-9 items-center gap-1 rounded-full border border-line bg-surface-2 pl-3 pr-3 text-sm focus-within:border-volt/60">
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-dim">Set</span>
+      <NumberInput
+        value={value}
+        min={0}
+        max={max}
+        commit="blur"
+        onValueChange={(n) => n !== value && onCommit(n)}
+        aria-label={label}
+        unstyled
+        className="w-12 bg-transparent text-center font-semibold tabular outline-none"
+      />
+      <span className="text-xs text-muted">{unit}</span>
+    </label>
   );
 }
