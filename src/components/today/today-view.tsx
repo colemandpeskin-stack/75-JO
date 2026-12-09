@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { useDay } from "./use-day";
 import { Checklist, ProteinCard, ReadingCard, SleepWeightCard, StudyCard, WaterCard } from "./trackers";
 import { CrownCard, useAwards } from "@/components/badges/awards";
+import { PERKS } from "@/lib/challenge";
 import { DayCompleteCard, ExcuseCard, GroupSummary, JournalCard, PhotoCard, RushPassCard, WorkoutsCard } from "./sections";
 
 export function TodayView() {
@@ -116,6 +117,17 @@ function DayView({ date, start }: { date: string; start: string }) {
           <Stat icon={<Sparkles className="size-4 text-rush" />} value={remaining} label="Passes" accent="text-rush" />
         </div>
       </Card>
+
+      {day.perks.length > 0 && (
+        <Card className="flex items-center gap-3 border-[#ffd166]/40 bg-gradient-to-r from-[#2a2205] to-surface p-4 animate-rise">
+          <span className="text-3xl animate-crown">👑</span>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#ffd166]">Crown tax {isToday ? "today" : ""}</p>
+            <p className="font-display text-xl font-black italic">{day.perks.map((k) => PERKS[k]?.label ?? k).join(" · ")}</p>
+            <p className="text-xs text-muted">You won yesterday&apos;s crown. Champions do a little extra.</p>
+          </div>
+        </Card>
+      )}
 
       {ev.coreComplete && <DayCompleteCard dayNumber={n} date={date} />}
 

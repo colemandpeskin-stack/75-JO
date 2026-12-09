@@ -4,7 +4,7 @@
 // profile has is_demo = true and the UI shows a persistent DEMO banner.
 
 import { addDays, ageOn, detectTimeZone, todayInTz, zonedToIso } from "../dates";
-import { evaluateDay } from "../challenge";
+import { PERK_KEYS, bonusFor, evaluateDay } from "../challenge";
 import { generateSplit } from "../coach";
 import { blobToDataUrl, compressImage } from "../image";
 import { uid } from "../utils";
@@ -29,6 +29,7 @@ import type {
   Workout,
   PostKind,
   Crown,
+  CrownSpin,
 } from "./types";
 
 const KEY = "lockin-demo-db-v5";
@@ -70,6 +71,7 @@ interface DemoDB {
   chirps: Chirp[];
   split: Split | null;
   crowns: Crown[];
+  spins: CrownSpin[];
 }
 
 // deterministic PRNG so the demo looks the same on every load
@@ -153,7 +155,8 @@ function recompute(db: DemoDB, date: string) {
   const journal = db.journals.find((j) => j.log_date === date);
   const hasJournal = !!journal && (journal.body.trim().length > 0 || Object.keys(journal.prompts).length > 0);
   const hasPhoto = db.photos.some((p) => p.log_date === date);
-  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks });
+  const perks = (db.spins ?? []).filter((x) => x.applies_on === date && x.user_id === DEMO_USER_ID).map((x) => x.perk);
+  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks, bonus: bonusFor(perks) });
   Object.assign(log, {
     protein_g: protein,
     workout_count: workouts.length,
@@ -229,6 +232,7 @@ function seed(): DemoDB {
     logs: [],
     friendStats: [],
     crowns: [],
+    spins: [],
     workouts: [],
     nutrition: [],
     journals: [],
@@ -689,6 +693,20 @@ export function createDemoApi(): Api {
         return structuredClone(d.split);
       }),
     deleteSplit: () => mutate((d) => void (d.split = null)),
+    getSpins: () => read((d) => [...(d.spins ?? [])]),
+    syncCrown: async () => {},
+    spinCrownWheel: (date) =>
+      mutate((d) => {
+        const c = (d.crowns ?? []).find((x) => x.log_date === date && x.user_id === DEMO_USER_ID);
+        if (!c) throw new Error("Only the crown holder can spin the wheel");
+        d.spins ??= [];
+        const existing = d.spins.find((s) => s.won_on === date);
+        if (existing) return existing.perk;
+        const perk = PERK_KEYS[Math.floor(Math.random() * PERK_KEYS.length)]!;
+        d.spins.push({ group_id: c.group_id, won_on: date, user_id: DEMO_USER_ID, perk, applies_on: addDays(date, 1) });
+        if (d.logs.some((l) => l.log_date === addDays(date, 1))) recompute(d, addDays(date, 1));
+        return perk;
+      }),
     getCrowns: () => read((d) => [...(d.crowns ?? [])].sort((a, b) => a.log_date.localeCompare(b.log_date))),
     getChirps: (_gid, before, limit = 50) =>
       read((d) => d.chirps.filter((c) => !before || c.created_at < before).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit)),

@@ -220,3 +220,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes wrapped-bar {
+  from { width: 0%; }
+  to { width: 100%; }
+}

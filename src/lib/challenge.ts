@@ -12,6 +12,41 @@ export const CARDIO_TYPES: readonly WorkoutType[] = ["cardio", "running", "walki
 export const isLift = (t: WorkoutType) => LIFT_TYPES.includes(t);
 export const isCardio = (t: WorkoutType) => CARDIO_TYPES.includes(t);
 
+/** "Crown tax": the daily crown winner spins one of these for their next day. Mirrors the SQL. */
+export interface Bonus {
+  lift: number;
+  cardio: number;
+  pages: number;
+  water: number;
+  study: number;
+  protein: number;
+}
+export const NO_BONUS: Bonus = { lift: 0, cardio: 0, pages: 0, water: 0, study: 0, protein: 0 };
+
+export const PERKS: Record<string, { label: string; short: string; emoji: string; color: string; bonus: Partial<Bonus> }> = {
+  cardio5: { label: "+5 min cardio", short: "+5 cardio", emoji: "🏃", color: "#ff6b1a", bonus: { cardio: 5 } },
+  gym10: { label: "+10 min lift", short: "+10 lift", emoji: "🏋️", color: "#2cf58b", bonus: { lift: 10 } },
+  pages5: { label: "+5 pages", short: "+5 pages", emoji: "📖", color: "#a78bfa", bonus: { pages: 5 } },
+  water16: { label: "+16 oz water", short: "+16 oz", emoji: "💧", color: "#60a5fa", bonus: { water: 16 } },
+  cardio10: { label: "+10 min cardio", short: "+10 cardio", emoji: "🚴", color: "#ff8a3d", bonus: { cardio: 10 } },
+  study15: { label: "+15 min work", short: "+15 work", emoji: "🧠", color: "#f472b6", bonus: { study: 15 } },
+  gym5: { label: "+5 min lift", short: "+5 lift", emoji: "💪", color: "#34d399", bonus: { lift: 5 } },
+  protein15: { label: "+15 g protein", short: "+15 g", emoji: "🥩", color: "#f87171", bonus: { protein: 15 } },
+  cardio15: { label: "+15 min cardio", short: "+15 cardio", emoji: "🔥", color: "#fb923c", bonus: { cardio: 15 } },
+  pages10: { label: "+10 pages", short: "+10 pages", emoji: "📚", color: "#8b5cf6", bonus: { pages: 10 } },
+  water32: { label: "+32 oz water", short: "+32 oz", emoji: "🌊", color: "#3b82f6", bonus: { water: 32 } },
+  gym15: { label: "+15 min lift", short: "+15 lift", emoji: "🦍", color: "#22c55e", bonus: { lift: 15 } },
+  study30: { label: "+30 min work", short: "+30 work", emoji: "📝", color: "#ec4899", bonus: { study: 30 } },
+  protein25: { label: "+25 g protein", short: "+25 g", emoji: "🍗", color: "#ef4444", bonus: { protein: 25 } },
+};
+export const PERK_KEYS = Object.keys(PERKS);
+
+export function bonusFor(perks: string[]): Bonus {
+  const b = { ...NO_BONUS };
+  for (const p of perks) for (const [k, v] of Object.entries(PERKS[p]?.bonus ?? {})) b[k as keyof Bonus] += v ?? 0;
+  return b;
+}
+
 export type TaskGroup = "core" | "lifestyle";
 export type TaskInput = "toggle" | "auto" | "numeric";
 
@@ -56,11 +91,16 @@ export interface EvalInput {
   settings: Pick<Settings, "water_target_oz" | "pages_target" | "protein_target" | "sleep_target" | "creatine_enabled">;
   group: Pick<Group, "disabled_tasks"> | null;
   tasks: Pick<Task, "id" | "label">[];
+  bonus?: Bonus;
 }
 
-export function workoutChecks(workouts: EvalInput["workouts"]) {
-  const q = workouts.filter((w) => w.duration_min >= MIN_WORKOUT);
-  return { lift: q.some((w) => isLift(w.type)), cardio: q.some((w) => isCardio(w.type)) };
+export function workoutChecks(workouts: EvalInput["workouts"], bonus: Bonus = NO_BONUS) {
+  return {
+    lift: workouts.some((w) => isLift(w.type) && w.duration_min >= MIN_WORKOUT + bonus.lift),
+    cardio: workouts.some((w) => isCardio(w.type) && w.duration_min >= MIN_WORKOUT + bonus.cardio),
+    liftMin: MIN_WORKOUT + bonus.lift,
+    cardioMin: MIN_WORKOUT + bonus.cardio,
+  };
 }
 
 /** Checklist items that only count once a photo is attached. */
@@ -72,8 +112,18 @@ export type ProofKey = keyof typeof PROOF_ITEMS;
 
 /** Mirrors public.daily_logs_compute() in the database. */
 export function evaluateDay(input: EvalInput) {
-  const { log, settings, group } = input;
-  const w = workoutChecks(input.workouts);
+  const { log, group } = input;
+  const bonus = input.bonus ?? NO_BONUS;
+  const tax = (n: number) => (n ? ` · 👑 +${n}` : "");
+  // the crown tax raises today's targets
+  const settings = {
+    ...input.settings,
+    water_target_oz: input.settings.water_target_oz + bonus.water,
+    pages_target: input.settings.pages_target + bonus.pages,
+    protein_target: input.settings.protein_target + bonus.protein,
+  };
+  const studyTarget = STUDY_TARGET + bonus.study;
+  const w = workoutChecks(input.workouts, bonus);
   const disabled = new Set(group?.disabled_tasks ?? []);
   const water = log?.water_oz ?? 0;
   const pages = log?.pages_read ?? 0;
@@ -83,19 +133,19 @@ export function evaluateDay(input: EvalInput) {
 
   const tasks: TaskStatus[] = [
     { key: "diet", label: "Animal-based diet", detail: "Clean all day", group: "core", input: "toggle", done: !!log?.diet_ok, progress: log?.diet_ok ? 1 : 0, anchor: "diet" },
-    { key: "workout1", label: "Lift", detail: "45+ min of lifting", group: "core", input: "auto", done: w.lift, progress: w.lift ? 1 : 0, anchor: "workouts" },
-    { key: "workout2", label: "Cardio", detail: "45+ min of cardio", group: "core", input: "auto", done: w.cardio, progress: w.cardio ? 1 : 0, anchor: "workouts" },
+    { key: "workout1", label: "Lift", detail: `${w.liftMin}+ min of lifting${tax(bonus.lift)}`, group: "core", input: "auto", done: w.lift, progress: w.lift ? 1 : 0, anchor: "workouts" },
+    { key: "workout2", label: "Cardio", detail: `${w.cardioMin}+ min of cardio${tax(bonus.cardio)}`, group: "core", input: "auto", done: w.cardio, progress: w.cardio ? 1 : 0, anchor: "workouts" },
     { key: "clean", label: "No booze, smoking or nicotine", detail: log?.rush_used ? "Rush pass: alcohol OK today, still no nicotine" : "Alcohol, cigs, vapes, pouches", group: "core", input: "toggle", done: !!log?.clean_ok, progress: log?.clean_ok ? 1 : 0 },
-    { key: "water", label: "Water", detail: `${water} / ${settings.water_target_oz} oz`, group: "core", input: "numeric", done: water >= settings.water_target_oz, progress: Math.min(1, water / settings.water_target_oz), anchor: "water" },
+    { key: "water", label: "Water", detail: `${water} / ${settings.water_target_oz} oz${tax(bonus.water)}`, group: "core", input: "numeric", done: water >= settings.water_target_oz, progress: Math.min(1, water / settings.water_target_oz), anchor: "water" },
     {
       key: "reading", label: "Read nonfiction",
-      detail: `${pages} / ${settings.pages_target} pages${proofs.reading ? " · 📸" : " · needs page photo"}`,
+      detail: `${pages} / ${settings.pages_target} pages${tax(bonus.pages)}${proofs.reading ? " · 📸" : " · needs page photo"}`,
       group: "core", input: "numeric", done: pages >= settings.pages_target && !!proofs.reading,
       progress: Math.min(1, pages / settings.pages_target) * (proofs.reading ? 1 : 0.9), anchor: "reading", proof: "reading",
     },
-    { key: "study", label: "Productive work", detail: `${study} / ${STUDY_TARGET} min studying or working`, group: "core", input: "numeric", done: study >= STUDY_TARGET, progress: Math.min(1, study / STUDY_TARGET), anchor: "study" },
+    { key: "study", label: "Productive work", detail: `${study} / ${studyTarget} min studying or working${tax(bonus.study)}`, group: "core", input: "numeric", done: study >= studyTarget, progress: Math.min(1, study / studyTarget), anchor: "study" },
     { key: "photo", label: "Progress photo", detail: "Private by default", group: "core", input: "auto", done: input.hasPhoto, progress: input.hasPhoto ? 1 : 0, anchor: "photo" },
-    { key: "protein", label: "Protein", detail: `${input.protein} / ${settings.protein_target} g`, group: "core", input: "numeric", done: input.protein >= settings.protein_target, progress: Math.min(1, input.protein / settings.protein_target), anchor: "protein" },
+    { key: "protein", label: "Protein", detail: `${input.protein} / ${settings.protein_target} g${tax(bonus.protein)}`, group: "core", input: "numeric", done: input.protein >= settings.protein_target, progress: Math.min(1, input.protein / settings.protein_target), anchor: "protein" },
     { key: "journal", label: "Nightly journal", detail: "Reflect and plan", group: "core", input: "auto", done: input.hasJournal, progress: input.hasJournal ? 1 : 0, anchor: "journal" },
   ];
 

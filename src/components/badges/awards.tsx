@@ -10,9 +10,11 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { fireConfetti, haptic } from "@/components/ui/motion";
 import { BADGES, TIER_STYLE, computeAwards, type BadgeResult, type MemberAwards } from "@/lib/badges";
-import type { Crown, DayStat, Member } from "@/lib/api/types";
+import type { Crown, CrownSpin, DayStat, Member } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
-import { AWARDS_REFRESH } from "@/components/today/use-day";
+import { PERKS, PERK_KEYS } from "@/lib/challenge";
+import { crownLevel, crownStreak, type CrownLevel } from "@/lib/crowns";
+import { AWARDS_REFRESH, SPIN_DONE } from "@/components/today/use-day";
 
 const HEX = "polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%)";
 
@@ -23,6 +25,7 @@ export interface AwardsData {
   members: Member[];
   stats: DayStat[];
   crowns: Crown[];
+  spins: CrownSpin[];
   awards: MemberAwards[];
   todayCrown: Crown | null;
   reload: () => Promise<void>;
@@ -30,18 +33,24 @@ export interface AwardsData {
 
 export function useAwards(): AwardsData | null {
   const { api, me, today } = useApp();
-  const [raw, setRaw] = React.useState<{ members: Member[]; stats: DayStat[]; crowns: Crown[] } | null>(null);
+  const [raw, setRaw] = React.useState<{ members: Member[]; stats: DayStat[]; crowns: Crown[]; spins: CrownSpin[] } | null>(null);
   const g = me.group;
 
   const reload = React.useCallback(async () => {
     if (!g) return;
     try {
-      const [members, stats, crowns] = await Promise.all([api.getMembers(g.id), api.groupDayStats(g.id), api.getCrowns(g.id)]);
-      setRaw({ members, stats, crowns });
+      const [members, stats, firstCrowns, spins] = await Promise.all([api.getMembers(g.id), api.groupDayStats(g.id), api.getCrowns(g.id), api.getSpins(g.id)]);
+      let crowns = firstCrowns;
+      // someone is at 100% today but nobody holds the crown: let the server award it
+      if (!crowns.some((c) => c.log_date === today) && stats.some((s) => s.log_date === today && Number(s.completion) >= 100)) {
+        await api.syncCrown(g.id).catch(() => {});
+        crowns = await api.getCrowns(g.id);
+      }
+      setRaw({ members, stats, crowns, spins });
     } catch {
       /* keep what we had */
     }
-  }, [api, g]);
+  }, [api, g, today]);
 
   React.useEffect(() => {
     reload();
@@ -98,36 +107,74 @@ export function Medal({ r, size = 64, glow }: { r: BadgeResult; size?: number; g
 }
 
 // ---------------------------------------------------------------------
-// Today's crown
+// Crown visuals (they level up with back-to-back crowns)
 // ---------------------------------------------------------------------
+export function CrownAvatar({ name, src, size, level }: { name: string | null; src: string | null; size: number; level: CrownLevel }) {
+  const pad = Math.max(3, Math.round(size / 18));
+  return (
+    <div className="relative shrink-0" style={{ width: size + pad * 2, height: size + pad * 2 }}>
+      <div
+        className={cn("absolute inset-0 rounded-full", level.spin && "animate-spin-slow")}
+        style={{ background: level.ring, boxShadow: `0 0 ${size / 3}px ${level.glow}` }}
+      />
+      <div className="absolute rounded-full bg-surface" style={{ inset: pad - 1 }} />
+      <div className="absolute" style={{ inset: pad }}>
+        <Avatar name={name} src={src} size={size} />
+      </div>
+      <span
+        className="absolute left-1/2 -translate-x-1/2 animate-crown leading-none"
+        style={{ top: -size * 0.42, fontSize: size * 0.5, filter: `drop-shadow(0 0 ${size / 6}px ${level.glow})` }}
+      >
+        {level.crown}
+      </span>
+      {level.side && (
+        <>
+          <span className="absolute animate-float leading-none" style={{ left: -size * 0.18, top: -size * 0.1, fontSize: size * 0.28 }}>{level.side}</span>
+          <span className="absolute animate-float leading-none [animation-delay:0.6s]" style={{ right: -size * 0.18, top: -size * 0.1, fontSize: size * 0.28 }}>{level.side}</span>
+        </>
+      )}
+      {level.level >= 2 && (
+        <span
+          className="absolute -bottom-1 -right-1 rounded-full px-1.5 py-0.5 text-[10px] font-black text-black"
+          style={{ background: level.ring.includes("conic") ? level.text : level.ring }}
+        >
+          x{level.level >= 5 ? "5+" : level.level}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function CrownCard({ data }: { data: AwardsData }) {
-  const { session } = useApp();
+  const { session, today } = useApp();
+  const [spinOpen, setSpinOpen] = React.useState(false);
   const holder = data.todayCrown ? data.members.find((m) => m.user_id === data.todayCrown!.user_id) : null;
   const mine = data.todayCrown?.user_id === session.userId;
+  const streak = holder ? crownStreak(data.crowns, holder.user_id, today) : 0;
+  const level = crownLevel(streak);
+  const spin = data.spins.find((x) => x.won_on === today);
+  const taxToday = data.spins.filter((x) => x.applies_on === today);
   const leaders = data.awards.filter((a) => a.crowns > 0).sort((a, b) => b.crowns - a.crowns).slice(0, 3);
   const name = (id: string) => data.members.find((m) => m.user_id === id)?.profile.display_name ?? "Someone";
   const time = data.todayCrown ? new Date(data.todayCrown.crowned_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
 
   return (
-    <Card className={cn("relative overflow-hidden", holder ? "border-[#ffd166]/40" : "")}>
-      <div className="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full bg-[radial-gradient(closest-side,rgba(255,209,102,0.25),transparent)]" />
-      <div className="relative flex items-center gap-4">
-        <div className="relative">
-          {holder ? (
-            <>
-              <Avatar name={holder.profile.display_name} src={holder.profile.avatar_url} size={60} className="border-2 border-[#ffd166]" />
-              <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-3xl drop-shadow-[0_0_12px_rgba(255,209,102,0.8)] animate-crown">👑</span>
-            </>
-          ) : (
-            <div className="grid size-[60px] place-items-center rounded-full border-2 border-dashed border-[#ffd166]/50 text-3xl animate-crown">👑</div>
-          )}
-        </div>
+    <Card className="relative overflow-hidden" style={holder ? { borderColor: level.glow } : undefined}>
+      <div className="pointer-events-none absolute -right-10 -top-10 size-48 rounded-full" style={{ background: `radial-gradient(closest-side, ${holder ? level.glow : "rgba(255,209,102,0.25)"}, transparent)`, opacity: 0.45 }} />
+      <div className="relative flex items-center gap-4 pt-3">
+        {holder ? (
+          <CrownAvatar name={holder.profile.display_name} src={holder.profile.avatar_url} size={56} level={level} />
+        ) : (
+          <div className="grid size-[62px] place-items-center rounded-full border-2 border-dashed border-[#ffd166]/50 text-3xl animate-crown">👑</div>
+        )}
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#ffd166]">Today&apos;s crown</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: holder ? level.text : "#ffd166" }}>
+            {holder && streak >= 2 ? `${level.name} · ${streak} in a row` : "Today's crown"}
+          </p>
           {holder ? (
             <>
               <p className="truncate font-display text-2xl font-black italic">{mine ? "You" : holder.profile.display_name} took it</p>
-              <p className="text-xs text-muted">First to 100% · {time}</p>
+              <p className="text-xs text-muted">{streak >= 2 ? level.tagline : "First to 100%"} · {time}</p>
             </>
           ) : (
             <>
@@ -137,6 +184,29 @@ export function CrownCard({ data }: { data: AwardsData }) {
           )}
         </div>
       </div>
+
+      {holder && (
+        <div className="relative mt-3">
+          {spin ? (
+            <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs">
+              🎡 Crown tax tomorrow for {mine ? "you" : holder.profile.display_name?.split(" ")[0]}: <b>{PERKS[spin.perk]?.label ?? spin.perk}</b>
+            </p>
+          ) : mine ? (
+            <Button size="sm" className="w-full bg-[#ffd166] text-black hover:bg-[#ffd166]/90" onClick={() => setSpinOpen(true)}>
+              🎡 Spin the crown wheel
+            </Button>
+          ) : (
+            <p className="text-xs text-dim">Waiting on {holder.profile.display_name?.split(" ")[0]} to spin the crown wheel…</p>
+          )}
+        </div>
+      )}
+      {taxToday.length > 0 && (
+        <p className="relative mt-2 text-xs text-muted">
+          Paying crown tax today:{" "}
+          {taxToday.map((x) => `${x.user_id === session.userId ? "you" : name(x.user_id).split(" ")[0]} (${PERKS[x.perk]?.label ?? x.perk})`).join(", ")}
+        </p>
+      )}
+
       {leaders.length > 0 && (
         <div className="relative mt-4 border-t border-line pt-3 text-xs">
           <p className="mb-2 font-semibold uppercase tracking-wider text-dim">Most crowns</p>
@@ -149,7 +219,119 @@ export function CrownCard({ data }: { data: AwardsData }) {
           </div>
         </div>
       )}
+      {spinOpen && <CrownWheel date={today} onDone={() => { setSpinOpen(false); data.reload(); }} />}
     </Card>
+  );
+}
+
+// ---------------------------------------------------------------------
+// The crown wheel
+// ---------------------------------------------------------------------
+export function CrownWheel({ date, onDone }: { date: string; onDone: () => void }) {
+  const { api, me } = useApp();
+  const toast = useToast();
+  const [angle, setAngle] = React.useState(0);
+  const [phase, setPhase] = React.useState<"ready" | "spinning" | "done">("ready");
+  const [result, setResult] = React.useState<string | null>(null);
+  const seg = 360 / PERK_KEYS.length;
+
+  async function spin() {
+    setPhase("spinning");
+    haptic(20);
+    try {
+      const perk = await api.spinCrownWheel(date);
+      const i = Math.max(0, PERK_KEYS.indexOf(perk));
+      // land the middle of segment i under the pointer at the top
+      setAngle(360 * 7 + (360 - (i * seg + seg / 2)) + (Math.random() - 0.5) * seg * 0.6);
+      setTimeout(() => {
+        setResult(perk);
+        setPhase("done");
+        haptic([30, 50, 30]);
+        fireConfetti({ count: 160, origin: { x: 0.5, y: 0.35 } });
+        window.dispatchEvent(new Event(SPIN_DONE));
+      }, 5200);
+    } catch (e) {
+      toast(errorMessage(e), "error");
+      setPhase("ready");
+    }
+  }
+
+  async function share() {
+    if (!me.group || !result) return;
+    try {
+      await api.createPost({ group_id: me.group.id, kind: "achievement", body: `👑 Took the crown and spun ${PERKS[result]?.label}. Bring it on.`, meta: { crown: true, perk: result } });
+      toast("Shared with your squad 🔥");
+      onDone();
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    }
+  }
+
+  const R = 150;
+  const arc = (i: number) => {
+    const a0 = ((i * seg - 90) * Math.PI) / 180;
+    const a1 = (((i + 1) * seg - 90) * Math.PI) / 180;
+    return `M${R},${R} L${R + R * Math.cos(a0)},${R + R * Math.sin(a0)} A${R},${R} 0 0 1 ${R + R * Math.cos(a1)},${R + R * Math.sin(a1)} Z`;
+  };
+
+  return (
+    <D.Root open onOpenChange={(o) => !o && phase !== "spinning" && onDone()}>
+      <D.Portal>
+        <D.Overlay className="fixed inset-0 z-[88] bg-black/90 backdrop-blur-lg" />
+        <D.Content className="fixed inset-0 z-[88] flex flex-col items-center justify-center overflow-hidden px-6 text-center outline-none">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-[#ffd166]">Crown wheel</p>
+          <D.Title className="mt-1 font-display text-4xl font-black italic">{phase === "done" ? "Crown tax locked" : "Spin your crown tax"}</D.Title>
+          <D.Description className="mt-1 max-w-xs text-sm text-muted">Winning costs something. Whatever it lands on is added to your challenge tomorrow.</D.Description>
+
+          <div className="relative mt-8" style={{ width: 300, height: 300 }}>
+            <div className="absolute -inset-4 rounded-full bg-[radial-gradient(closest-side,rgba(255,209,102,0.35),transparent)] animate-[glow_3s_ease-in-out_infinite]" />
+            {/* pointer */}
+            <div className="absolute left-1/2 top-[-14px] z-10 -translate-x-1/2 drop-shadow-[0_0_8px_rgba(255,209,102,0.9)]">
+              <div className="h-0 w-0 border-x-[14px] border-t-[26px] border-x-transparent border-t-[#ffd166]" />
+            </div>
+            <svg
+              viewBox={`0 0 ${R * 2} ${R * 2}`}
+              className="relative size-full rounded-full shadow-[0_0_0_6px_#ffd166,0_0_40px_rgba(255,209,102,0.5)]"
+              style={{ transform: `rotate(${angle}deg)`, transition: phase === "spinning" ? "transform 5s cubic-bezier(0.12, 0.8, 0.12, 1)" : "none" }}
+            >
+              {PERK_KEYS.map((k, i) => {
+                const mid = ((i + 0.5) * seg - 90) * (Math.PI / 180);
+                const tx = R + R * 0.68 * Math.cos(mid);
+                const ty = R + R * 0.68 * Math.sin(mid);
+                return (
+                  <g key={k}>
+                    <path d={arc(i)} fill={PERKS[k]!.color} stroke="#0a0a0a" strokeWidth={2} opacity={result && result !== k ? 0.35 : 1} />
+                    <g transform={`translate(${tx} ${ty}) rotate(${(i + 0.5) * seg})`}>
+                      <text textAnchor="middle" y={-4} fontSize="15">{PERKS[k]!.emoji}</text>
+                      <text textAnchor="middle" y={11} fontSize="8.5" fontWeight="800" fill="#0a0a0a">{PERKS[k]!.short}</text>
+                    </g>
+                  </g>
+                );
+              })}
+              <circle cx={R} cy={R} r={26} fill="#0a0a0a" stroke="#ffd166" strokeWidth={4} />
+              <text x={R} y={R + 8} textAnchor="middle" fontSize="22">👑</text>
+            </svg>
+          </div>
+
+          {phase === "done" && result ? (
+            <div className="mt-8 w-full max-w-xs animate-zoom">
+              <p className="font-display text-3xl font-black italic" style={{ color: PERKS[result]?.color }}>
+                {PERKS[result]?.emoji} {PERKS[result]?.label}
+              </p>
+              <p className="mt-1 text-sm text-muted">Added to tomorrow. Your squad can see it.</p>
+              <Button size="lg" className="mt-5 w-full bg-[#ffd166] text-black hover:bg-[#ffd166]/90" onClick={share}>
+                <Share2 /> Flex it on the squad
+              </Button>
+              <button onClick={onDone} className="mt-2 h-11 w-full text-sm font-semibold text-muted">Done</button>
+            </div>
+          ) : (
+            <Button size="lg" className="mt-8 w-full max-w-xs bg-[#ffd166] text-black hover:bg-[#ffd166]/90" loading={phase === "spinning"} onClick={spin} disabled={phase !== "ready"}>
+              {phase === "spinning" ? "Spinning…" : "🎡 SPIN"}
+            </Button>
+          )}
+        </D.Content>
+      </D.Portal>
+    </D.Root>
   );
 }
 
@@ -247,7 +429,7 @@ export function MyBadges() {
 // ---------------------------------------------------------------------
 // Unlock moment (mounted once in the app shell)
 // ---------------------------------------------------------------------
-type Unlock = { kind: "badge"; r: BadgeResult } | { kind: "crown" };
+type Unlock = { kind: "badge"; r: BadgeResult } | { kind: "crown"; streak: number };
 
 export function AwardWatcher() {
   const { session, me, today } = useApp();
@@ -273,7 +455,7 @@ export function AwardWatcher() {
     }
     if (data.todayCrown?.user_id === session.userId && localStorage.getItem(crownKey) !== today) {
       localStorage.setItem(crownKey, today);
-      next.unshift({ kind: "crown" });
+      next.unshift({ kind: "crown", streak: crownStreak(data.crowns, session.userId, today) });
     }
     if (next.length) setQueue((q) => [...q, ...next]);
   }, [data, session.userId, seenKey, crownKey, today]);
@@ -283,10 +465,12 @@ export function AwardWatcher() {
 }
 
 function UnlockModal({ u, onClose }: { u: Unlock; onClose: () => void }) {
-  const { api, me } = useApp();
+  const { api, me, today } = useApp();
   const toast = useToast();
   const [sharing, setSharing] = React.useState(false);
+  const [wheel, setWheel] = React.useState(false);
   const crown = u.kind === "crown";
+  const level = crownLevel(u.kind === "crown" ? u.streak : 1);
 
   React.useEffect(() => {
     haptic([25, 40, 25, 40, 60]);
@@ -328,28 +512,45 @@ function UnlockModal({ u, onClose }: { u: Unlock; onClose: () => void }) {
 
           <div className="relative animate-medal">
             {crown ? (
-              <span className="block text-[8rem] leading-none drop-shadow-[0_0_40px_rgba(255,209,102,0.9)] animate-crown">👑</span>
+              <div className="pt-16">
+                <CrownAvatar name={me.profile.display_name} src={me.profile.avatar_url} size={130} level={level} />
+              </div>
             ) : (
               <Medal r={u.r} size={150} glow />
             )}
           </div>
           <p className="relative mt-8 text-[11px] font-semibold uppercase tracking-[0.3em] text-[#ffd166] animate-rise [animation-delay:0.5s]">
-            {crown ? "First to 100% today" : `${TIER_STYLE[u.r.def.tier].label} badge unlocked`}
+            {crown ? (level.level >= 2 ? `${level.name} · ${u.kind === "crown" ? u.streak : 1} in a row` : "First to 100% today") : `${TIER_STYLE[u.r.def.tier].label} badge unlocked`}
           </p>
           <D.Title className="relative mt-2 font-display text-5xl font-black italic leading-none animate-rise [animation-delay:0.6s]">
-            {crown ? "You took the crown" : u.r.def.name}
+            {crown ? (level.level >= 2 ? `${level.name}!` : "You took the crown") : u.r.def.name}
           </D.Title>
           <D.Description className="relative mt-3 max-w-xs text-muted animate-rise [animation-delay:0.7s]">
-            {crown ? "Every box checked before anyone else in the squad. Defend it tomorrow." : u.r.def.desc}
+            {crown ? (level.level >= 2 ? level.tagline : "Every box checked before anyone else in the squad. Now spin for your crown tax.") : u.r.def.desc}
           </D.Description>
           <div className="relative mt-10 flex w-full max-w-xs flex-col gap-3 animate-rise [animation-delay:0.85s]">
-            <Button size="lg" className="w-full bg-[#ffd166] text-black hover:bg-[#ffd166]/90" loading={sharing} onClick={share}>
-              <Share2 /> Flex on the squad
-            </Button>
+            {crown ? (
+              <Button size="lg" className="w-full bg-[#ffd166] text-black hover:bg-[#ffd166]/90" onClick={() => setWheel(true)}>
+                🎡 Spin the crown wheel
+              </Button>
+            ) : (
+              <Button size="lg" className="w-full bg-[#ffd166] text-black hover:bg-[#ffd166]/90" loading={sharing} onClick={share}>
+                <Share2 /> Flex on the squad
+              </Button>
+            )}
             <button onClick={onClose} className="h-11 text-sm font-semibold text-muted">
               Keep going →
             </button>
           </div>
+          {wheel && (
+            <CrownWheel
+              date={today}
+              onDone={() => {
+                setWheel(false);
+                onClose();
+              }}
+            />
+          )}
         </D.Content>
       </D.Portal>
     </D.Root>

@@ -2,7 +2,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { getBrowserSupabase } from "../supabase/client";
 import { uid as newId } from "../utils";
-import type { Crown,
+import type { Crown, CrownSpin,
   Api,
   AppNotification,
   Challenge,
@@ -250,6 +250,17 @@ export function createSupabaseApi(): Api {
       // before migration 0005 the table doesn't exist: just no crowns yet
       if (res.error) return [];
       return res.data as Crown[];
+    },
+    async getSpins(groupId) {
+      const res = await sb.from("crown_spins").select("group_id, won_on, user_id, perk, applies_on").eq("group_id", groupId).order("won_on");
+      if (res.error) return []; // before migration 0006
+      return res.data as CrownSpin[];
+    },
+    async syncCrown(groupId) {
+      await sb.rpc("sync_day_crown", { gid: groupId }); // ignore errors before migration
+    },
+    async spinCrownWheel(date) {
+      return must<string>(await sb.rpc("spin_crown_wheel", { p_date: date }));
     },
     async groupDayStats(groupId) {
       const rows = must<DayStat[]>(await sb.rpc("group_day_stats", { gid: groupId }));

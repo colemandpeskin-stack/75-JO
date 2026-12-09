@@ -305,6 +305,15 @@ export interface Crown {
   crowned_at: string;
 }
 
+/** The crown winner's wheel result: extra work on `applies_on`. */
+export interface CrownSpin {
+  group_id: string;
+  won_on: string;
+  user_id: string;
+  perk: string;
+  applies_on: string;
+}
+
 export interface DayStat {
   user_id: string;
   log_date: string;
@@ -372,6 +381,11 @@ export interface Api {
   deleteTask(id: string): Promise<void>;
   groupDayStats(groupId: string): Promise<DayStat[]>;
   getCrowns(groupId: string): Promise<Crown[]>;
+  getSpins(groupId: string): Promise<CrownSpin[]>;
+  /** Ask the server to award today's crown if someone is at 100% and nobody has it. */
+  syncCrown(groupId: string): Promise<void>;
+  /** Spin once for a crown you hold (server picks the result). */
+  spinCrownWheel(date: string): Promise<string>;
   // daily
   getLog(date: string): Promise<DailyLog | null>;
   getLogs(from: string, to: string): Promise<DailyLog[]>;
