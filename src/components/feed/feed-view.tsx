@@ -348,6 +348,15 @@ function PostCard({ post, urls, onChange, onDeleted }: { post: Post; urls: Recor
           </div>
         </div>
       )}
+      {post.meta.crown === true && (
+        <div className="mx-4 mb-3 flex items-center gap-4 rounded-2xl bg-gradient-to-br from-[#2a2205] to-surface-2 p-4">
+          <span className="text-5xl animate-crown">👑</span>
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#ffd166]">Today&apos;s crown</p>
+            <p className="font-display text-2xl font-black italic">First to finish</p>
+          </div>
+        </div>
+      )}
       {post.body && <p className="whitespace-pre-wrap px-4 pb-3 text-[15px] leading-relaxed">{post.body}</p>}
       {post.kind === "workout" && typeof post.meta.duration === "number" && (
         <div className="mx-4 mb-3 flex gap-2 text-xs">

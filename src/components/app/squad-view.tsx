@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { Camera, Send, Check, ChevronDown, Copy, Flame, ShieldCheck, Settings, Share2, Users, BookOpen, Dumbbell, CalendarCheck2 } from "lucide-react";
 import { useApp } from "./app-provider";
 import { ChirpLinkCard } from "@/components/chirps/chirps";
-import { BadgeBoard, useAwards } from "@/components/badges/awards";
+import { BadgeBoard, CrownCard, WheelCard, useAwards } from "@/components/badges/awards";
 import { WrappedCard } from "@/components/wrapped/wrapped";
+import { crownLevel, crownStreak } from "@/lib/crowns";
 import { Card, Eyebrow, SectionTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -88,6 +89,8 @@ export function SquadView() {
 
       {awards && <WrappedCard data={awards} />}
 
+      {awards && <CrownCard data={awards} />}
+      {awards && <WheelCard data={awards} />}
 
       <div>
         <SectionTitle>Leaderboard</SectionTitle>
@@ -120,6 +123,17 @@ export function SquadView() {
                         {m.profile.display_name ?? m.profile.username}
                         {isMe && <span className="text-xs font-normal text-muted">(you)</span>}
                         {m.role === "admin" && <ShieldCheck className="size-3.5 text-flame" />}
+                        {awards?.todayCrown?.user_id === m.user_id &&
+                          (() => {
+                            const n = crownStreak(awards.crowns, m.user_id, today);
+                            const lvl = crownLevel(n);
+                            return (
+                              <span title={lvl.name} className="text-xs font-black" style={{ color: lvl.text }}>
+                                👑{lvl.side ?? ""}
+                                {n >= 2 ? `x${n}` : ""}
+                              </span>
+                            );
+                          })()}
                       </p>
                       <div className="mt-1 flex items-center gap-3 text-xs text-muted">
                         <span className="flex items-center gap-1">

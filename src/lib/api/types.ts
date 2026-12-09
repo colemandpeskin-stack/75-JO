@@ -140,6 +140,9 @@ export interface DailyLog {
   study_min: number;
   /** JO tally for the day. Not part of the score; the squad can see it. */
   jo_count: number;
+  /** when lift + cardio + work were all done (crown timing), written by the server */
+  trio_done_at?: string | null;
+  trio_local_sec?: number | null;
   sleep_hours: number | null;
   creatine: boolean;
   bed_made: boolean;
@@ -300,6 +303,27 @@ export interface Comment {
   author: Profile;
 }
 
+/** A day's crown: first to finish lift + cardio + 1 hr of work, by each person's own local clock. */
+export interface Crown {
+  log_date: string;
+  user_id: string;
+  /** seconds after the winner's local midnight when they finished */
+  local_sec: number;
+  /** false while someone in a later timezone could still beat it */
+  final: boolean;
+}
+
+/** A weekly wheel spin: the week's top crown holder spins and hands the extra to `target_id` for `applies_on`. */
+export interface CrownSpin {
+  group_id: string;
+  week: number;
+  user_id: string;
+  perk: string;
+  /** null until the spinner picks someone */
+  target_id: string | null;
+  applies_on: string | null;
+}
+
 export interface DayStat {
   user_id: string;
   log_date: string;
@@ -368,6 +392,12 @@ export interface Api {
   addTask(groupId: string, label: string): Promise<void>;
   deleteTask(id: string): Promise<void>;
   groupDayStats(groupId: string): Promise<DayStat[]>;
+  getCrowns(groupId: string): Promise<Crown[]>;
+  getSpins(groupId: string): Promise<CrownSpin[]>;
+  /** Spin the weekly wheel for `week` (server checks you have the most crowns). */
+  spinCrownWheel(week: number): Promise<string>;
+  /** Hand your spin to a squad member. Returns the day it lands on. */
+  giveCrownPerk(week: number, targetId: string): Promise<string>;
   // daily
   getLog(date: string): Promise<DailyLog | null>;
   getLogs(from: string, to: string): Promise<DailyLog[]>;

@@ -2,7 +2,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { getBrowserSupabase } from "../supabase/client";
 import { uid as newId } from "../utils";
-import type {
+import type { Crown, CrownSpin,
   Api,
   AppNotification,
   Challenge,
@@ -244,6 +244,22 @@ export function createSupabaseApi(): Api {
     },
     async deleteTask(id) {
       must(await sb.from("tasks").delete().eq("id", id));
+    },
+    async getCrowns(groupId) {
+      const res = await sb.rpc("group_crowns", { gid: groupId });
+      if (res.error) return []; // before migration 0009
+      return (res.data as Crown[]).map((c) => ({ ...c, local_sec: Number(c.local_sec) })).sort((a, b) => a.log_date.localeCompare(b.log_date));
+    },
+    async getSpins(groupId) {
+      const res = await sb.from("crown_spins").select("group_id, week, user_id, perk, target_id, applies_on").eq("group_id", groupId).order("week");
+      if (res.error) return [];
+      return res.data as CrownSpin[];
+    },
+    async spinCrownWheel(week) {
+      return must<string>(await sb.rpc("spin_crown_wheel", { p_week: week }));
+    },
+    async giveCrownPerk(week, targetId) {
+      return must<string>(await sb.rpc("give_crown_perk", { p_week: week, p_target: targetId }));
     },
     async groupDayStats(groupId) {
       const rows = must<DayStat[]>(await sb.rpc("group_day_stats", { gid: groupId }));

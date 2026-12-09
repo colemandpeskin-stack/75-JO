@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { getApi } from "@/lib/api";
 import type { Api, MeBundle, Session } from "@/lib/api/types";
 import { challengePhase, dayNumber, type Phase } from "@/lib/challenge";
-import { todayInTz } from "@/lib/dates";
+import { detectTimeZone, todayInTz } from "@/lib/dates";
 import { FullPageSpinner } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/utils";
@@ -70,6 +70,16 @@ export function AppProvider({ children, requireOnboarded = true }: { children: R
       if (requireOnboarded && !bundle.settings.onboarded) {
         router.replace("/onboarding");
         return;
+      }
+      // keep "today" in the zone the phone is actually in (people travel / live in different zones)
+      const deviceTz = detectTimeZone();
+      if (bundle.settings.onboarded && deviceTz && deviceTz !== bundle.settings.timezone) {
+        try {
+          await api.updateSettings({ timezone: deviceTz });
+          bundle.settings = { ...bundle.settings, timezone: deviceTz };
+        } catch {
+          /* keep the saved zone */
+        }
       }
       setApi(api);
       setSession(s);

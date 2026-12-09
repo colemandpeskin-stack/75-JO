@@ -2,16 +2,17 @@
 import * as React from "react";
 import { useApp } from "@/components/app/app-provider";
 import { useToast } from "@/components/ui/toast";
-import { evaluateDay } from "@/lib/challenge";
-import type { DailyLog, Journal, LogPatch, NutritionEntry, Photo, Workout } from "@/lib/api/types";
+import { bonusFor, evaluateDay } from "@/lib/challenge";
+import type { CrownSpin, DailyLog, Journal, LogPatch, NutritionEntry, Photo, Workout } from "@/lib/api/types";
 import { errorMessage } from "@/lib/utils";
 
 export const AWARDS_REFRESH = "lockin-awards-refresh";
+export const SPIN_DONE = "lockin-spin-done";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
 export function useDay(date: string) {
-  const { api, me } = useApp();
+  const { api, me, session } = useApp();
   const toast = useToast();
   const [loading, setLoading] = React.useState(true);
   const [log, setLog] = React.useState<Partial<DailyLog> | null>(null);
@@ -20,6 +21,22 @@ export function useDay(date: string) {
   const [journal, setJournal] = React.useState<Journal | null>(null);
   const [photos, setPhotos] = React.useState<Photo[]>([]);
   const [saveState, setSaveState] = React.useState<SaveState>("idle");
+  const [perkSpins, setPerkSpins] = React.useState<CrownSpin[]>([]);
+
+  // extra work a crown winner handed to me for this day
+  const groupId = me.group?.id;
+  const loadPerks = React.useCallback(async () => {
+    if (!groupId) return;
+    const spins = await api.getSpins(groupId).catch(() => []);
+    setPerkSpins(spins.filter((s) => s.target_id === session.userId && s.applies_on === date));
+  }, [api, groupId, session.userId, date]);
+  React.useEffect(() => {
+    loadPerks();
+    window.addEventListener(SPIN_DONE, loadPerks);
+    return () => window.removeEventListener(SPIN_DONE, loadPerks);
+  }, [loadPerks]);
+  const perks = React.useMemo(() => perkSpins.map((s) => s.perk), [perkSpins]);
+  const bonus = React.useMemo(() => bonusFor(perks), [perks]);
 
   const pending = React.useRef<LogPatch>({});
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -104,6 +121,7 @@ export function useDay(date: string) {
     settings: me.settings,
     group: me.group,
     tasks: me.tasks,
+    bonus,
   });
 
   return {
@@ -119,6 +137,9 @@ export function useDay(date: string) {
     setPhotos,
     protein,
     evaluation,
+    bonus,
+    perks,
+    perkSpins,
     patch,
     reload,
     saveState,

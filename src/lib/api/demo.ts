@@ -4,7 +4,8 @@
 // profile has is_demo = true and the UI shows a persistent DEMO banner.
 
 import { addDays, ageOn, detectTimeZone, todayInTz, zonedToIso } from "../dates";
-import { evaluateDay } from "../challenge";
+import { PERK_KEYS, STUDY_TARGET, bonusFor, evaluateDay, workoutChecks } from "../challenge";
+import { wheelSpinDay, weekStanding } from "../wheel";
 import { generateSplit } from "../coach";
 import { blobToDataUrl, compressImage } from "../image";
 import { uid } from "../utils";
@@ -28,9 +29,11 @@ import type {
   Task,
   Workout,
   PostKind,
+  Crown,
+  CrownSpin,
 } from "./types";
 
-const KEY = "lockin-demo-db-v6";
+const KEY = "lockin-demo-db-v7";
 export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
 
 interface RawPost {
@@ -68,6 +71,9 @@ interface DemoDB {
   notifications: AppNotification[];
   chirps: Chirp[];
   split: Split | null;
+  /** friends' crown finish times (seconds after local midnight) */
+  trio: { user_id: string; log_date: string; local_sec: number }[];
+  spins: CrownSpin[];
 }
 
 // deterministic PRNG so the demo looks the same on every load
@@ -117,6 +123,7 @@ function emptyLog(userId: string, date: string): DailyLog {
     pages_read: 0,
     study_min: 0,
     jo_count: 0,
+    trio_local_sec: null,
     sleep_hours: null,
     creatine: false,
     bed_made: false,
@@ -141,6 +148,25 @@ function emptyLog(userId: string, date: string): DailyLog {
   };
 }
 
+/** Same rule as the server's crown_leaders: earliest local finish per day. */
+function demoCrowns(db: DemoDB): Crown[] {
+  const today = todayInTz(db.settings.timezone);
+  const all = [
+    ...(db.trio ?? []).filter((t) => db.members.some((m) => m.user_id === t.user_id)),
+    ...db.logs.filter((l) => l.trio_local_sec != null && l.status === "normal").map((l) => ({ user_id: DEMO_USER_ID, log_date: l.log_date, local_sec: l.trio_local_sec! })),
+  ];
+  const byDate = new Map<string, typeof all>();
+  for (const t of all) byDate.set(t.log_date, [...(byDate.get(t.log_date) ?? []), t]);
+  return [...byDate]
+    .map(([date, list]) => {
+      const lead = [...list].sort((a, b) => a.local_sec - b.local_sec)[0]!;
+      // in the demo everyone shares a zone; today stays "leading" until the whole squad has finished
+      const final = date < today || list.length >= db.members.length;
+      return { log_date: date, user_id: lead.user_id, local_sec: lead.local_sec, final };
+    })
+    .sort((a, b) => a.log_date.localeCompare(b.log_date));
+}
+
 function recompute(db: DemoDB, date: string) {
   let log = db.logs.find((l) => l.log_date === date);
   if (!log) {
@@ -152,7 +178,8 @@ function recompute(db: DemoDB, date: string) {
   const journal = db.journals.find((j) => j.log_date === date);
   const hasJournal = !!journal && (journal.body.trim().length > 0 || Object.keys(journal.prompts).length > 0);
   const hasPhoto = db.photos.some((p) => p.log_date === date);
-  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks });
+  const perks = (db.spins ?? []).filter((x) => x.applies_on === date && x.target_id === DEMO_USER_ID).map((x) => x.perk);
+  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks, bonus: bonusFor(perks) });
   Object.assign(log, {
     protein_g: protein,
     workout_count: workouts.length,
@@ -165,6 +192,12 @@ function recompute(db: DemoDB, date: string) {
     core_complete: ev.coreComplete,
     updated_at: new Date().toISOString(),
   });
+  // crown timing, same rule as the server: lift + cardio + work all done
+  const bonus = bonusFor(perks);
+  const w = workoutChecks(workouts, bonus);
+  const trio = w.lift && w.cardio && log.study_min >= STUDY_TARGET + bonus.study;
+  if (!trio) log.trio_local_sec = null;
+  else if (log.trio_local_sec == null) log.trio_local_sec = Math.floor((Date.now() - new Date(zonedToIso(date, "00:00", db.settings.timezone)).getTime()) / 1000);
   return log;
 }
 
@@ -224,6 +257,8 @@ function seed(): DemoDB {
     tasks: [],
     logs: [],
     friendStats: [],
+    trio: [],
+    spins: [],
     workouts: [],
     nutrition: [],
     journals: [],
@@ -324,8 +359,14 @@ function seed(): DemoDB {
         pages: done ? 10 + Math.floor(fr() * 20) : Math.floor(fr() * 10),
         jo: fr() < 0.2 ? 1 : 0,
       });
+      // when they finished lift + cardio + work that day
+      if (done || (isToday && fi === 0)) db.trio.push({ user_id: f.id, log_date: date, local_sec: Math.round((5.5 + fr() * 9) * 3600) });
     }
   });
+
+  // the demo athlete's past crown finish times
+  const cr = rng(777);
+  for (const l of db.logs) if (l.log_date < today && l.core_complete) l.trio_local_sec = Math.round((6 + cr() * 8) * 3600);
 
   const hoursAgo = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
   const post = (user: string, kind: PostKind, body: string, h: number, meta: Record<string, unknown> = {}): string => {
@@ -670,6 +711,37 @@ export function createDemoApi(): Api {
         return structuredClone(d.split);
       }),
     deleteSplit: () => mutate((d) => void (d.split = null)),
+    getSpins: () => read((d) => [...(d.spins ?? [])]),
+    getCrowns: () => read((d) => demoCrowns(d)),
+    spinCrownWheel: (week) =>
+      mutate((d) => {
+        if (!d.group) throw new Error("Join a squad first");
+        d.spins ??= [];
+        const existing = d.spins.find((x) => x.week === week && x.user_id === DEMO_USER_ID);
+        if (existing) return existing.perk;
+        const today = todayInTz(d.settings.timezone);
+        if (today < wheelSpinDay(d.group.start_date, week)) throw new Error(`The wheel opens on day ${7 * week}`);
+        const st = weekStanding(demoCrowns(d), d.group.start_date, week);
+        if (!st.settled) throw new Error("Still waiting for this week's last crown to lock in");
+        if (!st.winners.includes(DEMO_USER_ID)) throw new Error("Only the person with the most crowns this week spins the wheel");
+        const perk = PERK_KEYS[Math.floor(Math.random() * PERK_KEYS.length)]!;
+        d.spins.push({ group_id: d.group.id, week, user_id: DEMO_USER_ID, perk, target_id: null, applies_on: null });
+        return perk;
+      }),
+    giveCrownPerk: (week, targetId) =>
+      mutate((d) => {
+        const s = (d.spins ?? []).find((x) => x.week === week && x.user_id === DEMO_USER_ID);
+        if (!s || !d.group) throw new Error("Spin the wheel first");
+        if (s.target_id) throw new Error("You already handed this one out");
+        if (targetId === DEMO_USER_ID) throw new Error("Pick someone else in the squad");
+        if (!d.members.some((m) => m.user_id === targetId)) throw new Error("That person isn't in your squad");
+        const today = todayInTz(d.settings.timezone);
+        const next = addDays(d.group.start_date, 7 * week);
+        const day = next > addDays(today, 1) ? next : addDays(today, 1);
+        s.target_id = targetId;
+        s.applies_on = day;
+        return day;
+      }),
     getChirps: (_gid, before, limit = 50) =>
       read((d) => d.chirps.filter((c) => !before || c.created_at < before).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit)),
     deleteChirp: (id) => mutate((d) => void (d.chirps = d.chirps.filter((c) => c.id !== id))),

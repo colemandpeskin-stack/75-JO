@@ -17,6 +17,8 @@ import type { DailyLog, RushPass } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { useDay } from "./use-day";
 import { Checklist, ProteinCard, ReadingCard, SleepWeightCard, StudyCard, WaterCard } from "./trackers";
+import { CrownCard, WheelCard, useAwards } from "@/components/badges/awards";
+import { PERKS } from "@/lib/challenge";
 import { JoCard } from "./jo";
 import { DayCompleteCard, ExcuseCard, GroupSummary, JournalCard, PhotoCard, RushPassCard, WorkoutsCard } from "./sections";
 
@@ -37,6 +39,7 @@ export function TodayView() {
 function DayView({ date, start }: { date: string; start: string }) {
   const { api, today, phase } = useApp();
   const day = useDay(date);
+  const awards = useAwards();
   const [history, setHistory] = React.useState<DailyLog[]>([]);
   const [passes, setPasses] = React.useState<RushPass[]>([]);
   const n = dayNumber(start, date);
@@ -116,7 +119,26 @@ function DayView({ date, start }: { date: string; start: string }) {
         </div>
       </Card>
 
+      {day.perks.length > 0 && (
+        <Card className="flex items-center gap-3 border-[#ffd166]/40 bg-gradient-to-r from-[#2a2205] to-surface p-4 animate-rise">
+          <span className="text-3xl animate-crown">👑</span>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#ffd166]">Crown hit {isToday ? "today" : ""}</p>
+            <p className="font-display text-xl font-black italic">{day.perks.map((k) => PERKS[k]?.label ?? k).join(" · ")}</p>
+            <p className="text-xs text-muted">
+              {(() => {
+                const from = [...new Set(day.perkSpins.map((s) => awards?.members.find((m) => m.user_id === s.user_id)?.profile.display_name?.split(" ")[0] ?? "The week's crown winner"))].join(" & ");
+                return `${from} won the week's crown wheel and picked you. It's added to your goals, finish it to hit 100%.`;
+              })()}
+            </p>
+          </div>
+        </Card>
+      )}
+
       {ev.coreComplete && <DayCompleteCard dayNumber={n} date={date} />}
+
+      {isToday && awards && <CrownCard data={awards} />}
+      {isToday && awards && (awards.wheel.canSpin || awards.wheel.mySpin) && <WheelCard data={awards} />}
 
       <Checklist day={day} />
       <WorkoutsCard day={day} date={date} />

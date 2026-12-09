@@ -1,6 +1,6 @@
 import { CHALLENGE_DAYS, computeMemberStats, endDate } from "./challenge";
 import { addDays, diffDays } from "./dates";
-import type { DayStat } from "./api/types";
+import type { Crown, DayStat } from "./api/types";
 
 export type Tier = "bronze" | "silver" | "gold" | "legend";
 
@@ -19,6 +19,7 @@ export interface BadgeCtx {
   days: DayStat[]; // this member's days inside their challenge, oldest first
   start: string;
   today: string;
+  crowns: Crown[]; // this member's crowns
   longestStreak: number;
   fullDays: number;
   workouts: number;
@@ -66,6 +67,7 @@ export const BADGES: BadgeDef[] = [
   // getting started
   { id: "day1", emoji: "🌱", name: "Day One", desc: "Complete your first full day", tier: "bronze", goal: 1, value: (c) => c.fullDays },
   { id: "perfect1", emoji: "💯", name: "Perfectionist", desc: "Hit 100%: every core and lifestyle box", tier: "bronze", goal: 1, value: (c) => c.days.filter(perfect).length },
+  { id: "crown1", emoji: "👑", name: "Crowned", desc: "Be first in the squad to finish lift, cardio and an hour of work", tier: "silver", goal: 1, value: (c) => c.crowns.length },
 
   // streaks
   { id: "streak3", emoji: "🔥", name: "Warmed Up", desc: "3-day streak", tier: "bronze", goal: 3, value: (c) => c.longestStreak },
@@ -78,6 +80,14 @@ export const BADGES: BadgeDef[] = [
   // perfection
   { id: "perfect7", emoji: "💎", name: "Flawless Week", desc: "7 days of 100% in a row", tier: "gold", goal: 7, value: (c) => longestRun(c.days, c.start, c.today, perfect) },
   { id: "perfect25", emoji: "🧹", name: "Clean Sweep", desc: "25 days at 100%", tier: "gold", goal: 25, value: (c) => c.days.filter(perfect).length },
+
+  // crowns
+  { id: "crown5", emoji: "🫅", name: "Royalty", desc: "Win the daily crown 5 times", tier: "gold", goal: 5, value: (c) => c.crowns.length },
+  { id: "crown15", emoji: "🏰", name: "Dynasty", desc: "Win the daily crown 15 times", tier: "legend", goal: 15, value: (c) => c.crowns.length },
+  {
+    id: "earlybird", emoji: "🌅", name: "Early Riser", desc: "Win a crown finishing before 9 AM your time", tier: "silver", goal: 1,
+    value: (c) => c.crowns.filter((x) => x.local_sec < 9 * 3600).length,
+  },
 
   // training
   { id: "work50", emoji: "💪", name: "Iron Will", desc: "Log 50 workouts", tier: "silver", goal: 50, value: (c) => c.workouts },
@@ -116,10 +126,11 @@ export interface MemberAwards {
   userId: string;
   results: BadgeResult[];
   earned: BadgeResult[];
+  crowns: number;
 }
 
 /** Badges for every member of the squad, computed from data everyone can already see. */
-export function computeAwards(members: { user_id: string; start_date: string | null }[], stats: DayStat[], groupStart: string, today: string): MemberAwards[] {
+export function computeAwards(members: { user_id: string; start_date: string | null }[], stats: DayStat[], crowns: Crown[], groupStart: string, today: string): MemberAwards[] {
   const base = members.map((m) => {
     const start = m.start_date ?? groupStart;
     const s = computeMemberStats(m.user_id, stats, start, today);
@@ -132,8 +143,9 @@ export function computeAwards(members: { user_id: string; start_date: string | n
     const days = stats
       .filter((d) => d.user_id === m.user_id && d.log_date >= start && d.log_date <= endDate(start))
       .sort((a, b) => a.log_date.localeCompare(b.log_date));
+    const mine = crowns.filter((c) => c.user_id === m.user_id);
     const ctx: BadgeCtx = {
-      days, start, today,
+      days, start, today, crowns: mine,
       longestStreak: s.longestStreak, fullDays: s.fullDays, workouts: s.workouts, minutes: s.workoutMinutes, pages: s.pages,
       isMvp: s.elapsed >= 3 && s.overall > 0 && s.overall === best,
     };
@@ -141,6 +153,6 @@ export function computeAwards(members: { user_id: string; start_date: string | n
       const value = def.value(ctx);
       return { def, value, earned: value >= def.goal, progress: Math.min(1, value / def.goal) };
     });
-    return { userId: m.user_id, results, earned: results.filter((r) => r.earned) };
+    return { userId: m.user_id, results, earned: results.filter((r) => r.earned), crowns: mine.length };
   });
 }
