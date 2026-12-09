@@ -30,7 +30,7 @@ type Res<T> = { data: T | null; error: PostgrestError | null };
 
 /** Turns "the database is behind the app" errors into something a person can act on. */
 function friendly(message: string) {
-  if (/schema cache|does not exist|violates check constraint "(workouts_type_check|daily_logs_study_min_check)"/i.test(message))
+  if (/schema cache|does not exist|could not find the function|violates check constraint "(workouts_type_check|daily_logs_study_min_check)"/i.test(message))
     return `The database needs its latest update (run the newest SQL in Supabase). Details: ${message}`;
   return message;
 }
@@ -252,7 +252,7 @@ export function createSupabaseApi(): Api {
       return res.data as Crown[];
     },
     async getSpins(groupId) {
-      const res = await sb.from("crown_spins").select("group_id, won_on, user_id, perk, applies_on").eq("group_id", groupId).order("won_on");
+      const res = await sb.from("crown_spins").select("group_id, won_on, user_id, perk, target_id, applies_on").eq("group_id", groupId).order("won_on");
       if (res.error) return []; // before migration 0006
       return res.data as CrownSpin[];
     },
@@ -261,6 +261,9 @@ export function createSupabaseApi(): Api {
     },
     async spinCrownWheel(date) {
       return must<string>(await sb.rpc("spin_crown_wheel", { p_date: date }));
+    },
+    async giveCrownPerk(date, targetId) {
+      return must<string>(await sb.rpc("give_crown_perk", { p_date: date, p_target: targetId }));
     },
     async groupDayStats(groupId) {
       const rows = must<DayStat[]>(await sb.rpc("group_day_stats", { gid: groupId }));

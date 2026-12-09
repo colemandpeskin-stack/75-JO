@@ -12,7 +12,7 @@ export const CARDIO_TYPES: readonly WorkoutType[] = ["cardio", "running", "walki
 export const isLift = (t: WorkoutType) => LIFT_TYPES.includes(t);
 export const isCardio = (t: WorkoutType) => CARDIO_TYPES.includes(t);
 
-/** "Crown tax": the daily crown winner spins one of these for their next day. Mirrors the SQL. */
+/** Crown wheel: the daily crown winner spins one of these and hands it to a squad member. Mirrors the SQL. */
 export interface Bonus {
   lift: number;
   cardio: number;
@@ -115,7 +115,7 @@ export function evaluateDay(input: EvalInput) {
   const { log, group } = input;
   const bonus = input.bonus ?? NO_BONUS;
   const tax = (n: number) => (n ? ` · 👑 +${n}` : "");
-  // the crown tax raises today's targets
+  // crown-wheel extras raise today's targets
   const settings = {
     ...input.settings,
     water_target_oz: input.settings.water_target_oz + bonus.water,

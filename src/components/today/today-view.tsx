@@ -122,9 +122,14 @@ function DayView({ date, start }: { date: string; start: string }) {
         <Card className="flex items-center gap-3 border-[#ffd166]/40 bg-gradient-to-r from-[#2a2205] to-surface p-4 animate-rise">
           <span className="text-3xl animate-crown">👑</span>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#ffd166]">Crown tax {isToday ? "today" : ""}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#ffd166]">Crown hit {isToday ? "today" : ""}</p>
             <p className="font-display text-xl font-black italic">{day.perks.map((k) => PERKS[k]?.label ?? k).join(" · ")}</p>
-            <p className="text-xs text-muted">You won yesterday&apos;s crown. Champions do a little extra.</p>
+            <p className="text-xs text-muted">
+              {(() => {
+                const from = [...new Set(day.perkSpins.map((s) => awards?.members.find((m) => m.user_id === s.user_id)?.profile.display_name?.split(" ")[0] ?? "The crown winner"))].join(" & ");
+                return `${from} won the crown and picked you. It's added to your goals, finish it to hit 100%.`;
+              })()}
+            </p>
           </div>
         </Card>
       )}

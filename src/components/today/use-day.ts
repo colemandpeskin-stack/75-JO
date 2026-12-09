@@ -3,7 +3,7 @@ import * as React from "react";
 import { useApp } from "@/components/app/app-provider";
 import { useToast } from "@/components/ui/toast";
 import { bonusFor, evaluateDay } from "@/lib/challenge";
-import type { DailyLog, Journal, LogPatch, NutritionEntry, Photo, Workout } from "@/lib/api/types";
+import type { CrownSpin, DailyLog, Journal, LogPatch, NutritionEntry, Photo, Workout } from "@/lib/api/types";
 import { errorMessage } from "@/lib/utils";
 
 export const AWARDS_REFRESH = "lockin-awards-refresh";
@@ -21,20 +21,21 @@ export function useDay(date: string) {
   const [journal, setJournal] = React.useState<Journal | null>(null);
   const [photos, setPhotos] = React.useState<Photo[]>([]);
   const [saveState, setSaveState] = React.useState<SaveState>("idle");
-  const [perks, setPerks] = React.useState<string[]>([]);
+  const [perkSpins, setPerkSpins] = React.useState<CrownSpin[]>([]);
 
-  // crown tax that applies to this day (from a crown won the day before)
+  // extra work a crown winner handed to me for this day
   const groupId = me.group?.id;
   const loadPerks = React.useCallback(async () => {
     if (!groupId) return;
     const spins = await api.getSpins(groupId).catch(() => []);
-    setPerks(spins.filter((s) => s.user_id === session.userId && s.applies_on === date).map((s) => s.perk));
+    setPerkSpins(spins.filter((s) => s.target_id === session.userId && s.applies_on === date));
   }, [api, groupId, session.userId, date]);
   React.useEffect(() => {
     loadPerks();
     window.addEventListener(SPIN_DONE, loadPerks);
     return () => window.removeEventListener(SPIN_DONE, loadPerks);
   }, [loadPerks]);
+  const perks = React.useMemo(() => perkSpins.map((s) => s.perk), [perkSpins]);
   const bonus = React.useMemo(() => bonusFor(perks), [perks]);
 
   const pending = React.useRef<LogPatch>({});
@@ -138,6 +139,7 @@ export function useDay(date: string) {
     evaluation,
     bonus,
     perks,
+    perkSpins,
     patch,
     reload,
     saveState,

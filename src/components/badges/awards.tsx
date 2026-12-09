@@ -63,10 +63,12 @@ export function useAwards(): AwardsData | null {
       t = setTimeout(reload, 900);
     };
     window.addEventListener(AWARDS_REFRESH, soon);
+    window.addEventListener(SPIN_DONE, soon);
     const id = setInterval(onVis, 45000);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener(AWARDS_REFRESH, soon);
+      window.removeEventListener(SPIN_DONE, soon);
       clearTimeout(t);
       clearInterval(id);
     };
@@ -153,10 +155,12 @@ export function CrownCard({ data }: { data: AwardsData }) {
   const streak = holder ? crownStreak(data.crowns, holder.user_id, today) : 0;
   const level = crownLevel(streak);
   const spin = data.spins.find((x) => x.won_on === today);
-  const taxToday = data.spins.filter((x) => x.applies_on === today);
+  const hits = data.spins.filter((x) => x.applies_on === today && x.target_id && x !== spin);
   const leaders = data.awards.filter((a) => a.crowns > 0).sort((a, b) => b.crowns - a.crowns).slice(0, 3);
   const name = (id: string) => data.members.find((m) => m.user_id === id)?.profile.display_name ?? "Someone";
+  const first = (id: string) => (id === session.userId ? "you" : name(id).split(" ")[0]);
   const time = data.todayCrown ? new Date(data.todayCrown.crowned_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  const holderFirst = holder?.profile.display_name?.split(" ")[0] ?? "The winner";
 
   return (
     <Card className="relative overflow-hidden" style={holder ? { borderColor: level.glow } : undefined}>
@@ -179,7 +183,7 @@ export function CrownCard({ data }: { data: AwardsData }) {
           ) : (
             <>
               <p className="font-display text-2xl font-black italic">Up for grabs</p>
-              <p className="text-xs text-muted">First to check every single box today wears it.</p>
+              <p className="text-xs text-muted">First to 100% wins the crown, spins the wheel, and picks who takes the hit.</p>
             </>
           )}
         </div>
@@ -187,23 +191,25 @@ export function CrownCard({ data }: { data: AwardsData }) {
 
       {holder && (
         <div className="relative mt-3">
-          {spin ? (
+          {spin?.target_id ? (
             <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs">
-              🎡 Crown tax tomorrow for {mine ? "you" : holder.profile.display_name?.split(" ")[0]}: <b>{PERKS[spin.perk]?.label ?? spin.perk}</b>
+              🎯 {mine ? "You" : holderFirst} hit <b>{first(spin.target_id)}</b> with <b>{PERKS[spin.perk]?.label ?? spin.perk}</b>
+              {spin.applies_on && spin.applies_on !== today ? " (tomorrow)" : ""}
             </p>
           ) : mine ? (
             <Button size="sm" className="w-full bg-[#ffd166] text-black hover:bg-[#ffd166]/90" onClick={() => setSpinOpen(true)}>
-              🎡 Spin the crown wheel
+              {spin ? `🎯 Pick who gets ${PERKS[spin.perk]?.label ?? "it"}` : "🎡 Spin the crown wheel"}
             </Button>
+          ) : spin ? (
+            <p className="text-xs text-dim">{holderFirst} spun <b className="text-muted">{PERKS[spin.perk]?.label ?? spin.perk}</b> and is picking who gets it… 👀</p>
           ) : (
-            <p className="text-xs text-dim">Waiting on {holder.profile.display_name?.split(" ")[0]} to spin the crown wheel…</p>
+            <p className="text-xs text-dim">Waiting on {holderFirst} to spin the crown wheel… whoever they pick gets the extra.</p>
           )}
         </div>
       )}
-      {taxToday.length > 0 && (
+      {hits.length > 0 && (
         <p className="relative mt-2 text-xs text-muted">
-          Paying crown tax today:{" "}
-          {taxToday.map((x) => `${x.user_id === session.userId ? "you" : name(x.user_id).split(" ")[0]} (${PERKS[x.perk]?.label ?? x.perk})`).join(", ")}
+          Crown hits today: {hits.map((x) => `${first(x.target_id!)} (${PERKS[x.perk]?.label ?? x.perk}, from ${first(x.user_id)})`).join(", ")}
         </p>
       )}
 
@@ -225,30 +231,67 @@ export function CrownCard({ data }: { data: AwardsData }) {
 }
 
 // ---------------------------------------------------------------------
-// The crown wheel
+// The crown wheel: spin, then pick who in the squad takes it
 // ---------------------------------------------------------------------
+type WheelPhase = "loading" | "ready" | "spinning" | "pick" | "giving" | "done";
+
 export function CrownWheel({ date, onDone }: { date: string; onDone: () => void }) {
-  const { api, me } = useApp();
+  const { api, me, session } = useApp();
   const toast = useToast();
-  const [angle, setAngle] = React.useState(0);
-  const [phase, setPhase] = React.useState<"ready" | "spinning" | "done">("ready");
-  const [result, setResult] = React.useState<string | null>(null);
   const seg = 360 / PERK_KEYS.length;
+  const landOn = (perk: string, turns: number) => 360 * turns + (360 - (Math.max(0, PERK_KEYS.indexOf(perk)) * seg + seg / 2)) + (Math.random() - 0.5) * seg * 0.6;
+  const [angle, setAngle] = React.useState(0);
+  const [phase, setPhase] = React.useState<WheelPhase>("loading");
+  const [result, setResult] = React.useState<string | null>(null);
+  const [members, setMembers] = React.useState<Member[]>([]);
+  const [stats, setStats] = React.useState<DayStat[]>([]);
+  const [target, setTarget] = React.useState<string | null>(null);
+  const [landsOn, setLandsOn] = React.useState<string | null>(null);
+  const gid = me.group?.id;
+
+  // pick up where we left off: already spun? already handed out?
+  React.useEffect(() => {
+    if (!gid) return;
+    let off = false;
+    Promise.all([api.getMembers(gid), api.groupDayStats(gid), api.getSpins(gid).catch(() => [] as CrownSpin[])])
+      .then(([m, st, spins]) => {
+        if (off) return;
+        setMembers(m);
+        setStats(st);
+        const s = spins.find((x) => x.won_on === date && x.user_id === session.userId);
+        if (!s) return setPhase("ready");
+        setResult(s.perk);
+        setAngle(landOn(s.perk, 0));
+        if (s.target_id) {
+          setTarget(s.target_id);
+          setLandsOn(s.applies_on);
+          setPhase("done");
+        } else setPhase("pick");
+      })
+      .catch(() => !off && setPhase("ready"));
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, gid, date, session.userId]);
+
+  const others = members.filter((m) => m.user_id !== session.userId);
+  const pct = (uid: string) => stats.find((s) => s.user_id === uid && s.log_date === date)?.completion ?? 0;
+  const allDone = others.length > 0 && others.every((m) => pct(m.user_id) >= 100);
+  const pickable = (uid: string) => allDone || pct(uid) < 100;
+  const nameOf = (uid: string | null) => members.find((m) => m.user_id === uid)?.profile.display_name ?? "them";
 
   async function spin() {
     setPhase("spinning");
     haptic(20);
     try {
       const perk = await api.spinCrownWheel(date);
-      const i = Math.max(0, PERK_KEYS.indexOf(perk));
-      // land the middle of segment i under the pointer at the top
-      setAngle(360 * 7 + (360 - (i * seg + seg / 2)) + (Math.random() - 0.5) * seg * 0.6);
+      setAngle(landOn(perk, 7));
       setTimeout(() => {
         setResult(perk);
-        setPhase("done");
+        setPhase("pick");
         haptic([30, 50, 30]);
-        fireConfetti({ count: 160, origin: { x: 0.5, y: 0.35 } });
-        window.dispatchEvent(new Event(SPIN_DONE));
+        fireConfetti({ count: 120, origin: { x: 0.5, y: 0.35 } });
       }, 5200);
     } catch (e) {
       toast(errorMessage(e), "error");
@@ -256,10 +299,31 @@ export function CrownWheel({ date, onDone }: { date: string; onDone: () => void 
     }
   }
 
-  async function share() {
-    if (!me.group || !result) return;
+  async function give() {
+    if (!target) return;
+    setPhase("giving");
     try {
-      await api.createPost({ group_id: me.group.id, kind: "achievement", body: `👑 Took the crown and spun ${PERKS[result]?.label}. Bring it on.`, meta: { crown: true, perk: result } });
+      const day = await api.giveCrownPerk(date, target);
+      setLandsOn(day);
+      setPhase("done");
+      haptic([30, 50, 30]);
+      fireConfetti({ count: 160, origin: { x: 0.5, y: 0.4 } });
+      window.dispatchEvent(new Event(SPIN_DONE));
+    } catch (e) {
+      toast(errorMessage(e), "error");
+      setPhase("pick");
+    }
+  }
+
+  async function share() {
+    if (!me.group || !result || !target) return;
+    try {
+      await api.createPost({
+        group_id: me.group.id,
+        kind: "achievement",
+        body: `👑 Took the crown and hit ${nameOf(target).split(" ")[0]} with ${PERKS[result]?.label}. Get to work.`,
+        meta: { crown: true, perk: result, target },
+      });
       toast("Shared with your squad 🔥");
       onDone();
     } catch (e) {
@@ -273,19 +337,29 @@ export function CrownWheel({ date, onDone }: { date: string; onDone: () => void 
     const a1 = (((i + 1) * seg - 90) * Math.PI) / 180;
     return `M${R},${R} L${R + R * Math.cos(a0)},${R + R * Math.sin(a0)} A${R},${R} 0 0 1 ${R + R * Math.cos(a1)},${R + R * Math.sin(a1)} Z`;
   };
+  const picking = phase === "pick" || phase === "giving";
+  const size = picking || phase === "done" ? 190 : 300;
+  const label = result ? `${PERKS[result]?.emoji} ${PERKS[result]?.label}` : "";
 
   return (
-    <D.Root open onOpenChange={(o) => !o && phase !== "spinning" && onDone()}>
+    <D.Root open onOpenChange={(o) => !o && phase !== "spinning" && phase !== "giving" && onDone()}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-[88] bg-black/90 backdrop-blur-lg" />
-        <D.Content className="fixed inset-0 z-[88] flex flex-col items-center justify-center overflow-hidden px-6 text-center outline-none">
+        <D.Content className="fixed inset-0 z-[88] flex flex-col items-center justify-center overflow-y-auto px-6 py-8 text-center outline-none">
           <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-[#ffd166]">Crown wheel</p>
-          <D.Title className="mt-1 font-display text-4xl font-black italic">{phase === "done" ? "Crown tax locked" : "Spin your crown tax"}</D.Title>
-          <D.Description className="mt-1 max-w-xs text-sm text-muted">Winning costs something. Whatever it lands on is added to your challenge tomorrow.</D.Description>
+          <D.Title className="mt-1 font-display text-4xl font-black italic">
+            {phase === "done" ? "Delivered 😈" : picking ? "Who gets it?" : "Spin the wheel"}
+          </D.Title>
+          <D.Description className="mt-1 max-w-xs text-sm text-muted">
+            {phase === "done"
+              ? `${nameOf(target).split(" ")[0]} has to do it to finish ${landsOn && landsOn !== date ? "tomorrow" : "today"}.`
+              : picking
+                ? "Pick someone in the squad. It gets added to their day, and they need it to hit 100%."
+                : "Your reward for finishing first: whatever it lands on, you hand to someone in the squad."}
+          </D.Description>
 
-          <div className="relative mt-8" style={{ width: 300, height: 300 }}>
+          <div className="relative mt-6 shrink-0 transition-all duration-500" style={{ width: size, height: size }}>
             <div className="absolute -inset-4 rounded-full bg-[radial-gradient(closest-side,rgba(255,209,102,0.35),transparent)] animate-[glow_3s_ease-in-out_infinite]" />
-            {/* pointer */}
             <div className="absolute left-1/2 top-[-14px] z-10 -translate-x-1/2 drop-shadow-[0_0_8px_rgba(255,209,102,0.9)]">
               <div className="h-0 w-0 border-x-[14px] border-t-[26px] border-x-transparent border-t-[#ffd166]" />
             </div>
@@ -313,19 +387,63 @@ export function CrownWheel({ date, onDone }: { date: string; onDone: () => void 
             </svg>
           </div>
 
-          {phase === "done" && result ? (
-            <div className="mt-8 w-full max-w-xs animate-zoom">
-              <p className="font-display text-3xl font-black italic" style={{ color: PERKS[result]?.color }}>
-                {PERKS[result]?.emoji} {PERKS[result]?.label}
-              </p>
-              <p className="mt-1 text-sm text-muted">Added to tomorrow. Your squad can see it.</p>
+          {result && phase !== "ready" && phase !== "spinning" && (
+            <p className="mt-6 font-display text-3xl font-black italic animate-zoom" style={{ color: PERKS[result]?.color }}>{label}</p>
+          )}
+
+          {picking && (
+            <div className="mt-4 w-full max-w-xs">
+              {others.length === 0 ? (
+                <p className="text-sm text-muted">No one else in the squad yet. Invite people to hand it out.</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {others.map((m) => {
+                    const ok = pickable(m.user_id);
+                    const p = Math.round(pct(m.user_id));
+                    return (
+                      <button
+                        key={m.user_id}
+                        disabled={!ok || phase === "giving"}
+                        onClick={() => setTarget(m.user_id)}
+                        className={cn(
+                          "flex items-center gap-3 rounded-2xl border px-3 py-2 text-left transition",
+                          target === m.user_id ? "border-[#ffd166] bg-[#ffd166]/15" : "border-line bg-surface",
+                          !ok && "opacity-40",
+                        )}
+                      >
+                        <Avatar name={m.profile.display_name} src={m.profile.avatar_url} size={36} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold">{m.profile.display_name ?? "Squad member"}</span>
+                          <span className="block text-xs text-muted">{ok ? (allDone ? `Done today, lands tomorrow` : `${p}% today`) : "Already finished today ✅"}</span>
+                        </span>
+                        {target === m.user_id && <span className="text-xl">🎯</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <Button size="lg" className="mt-4 w-full bg-[#ffd166] text-black hover:bg-[#ffd166]/90" loading={phase === "giving"} disabled={!target} onClick={give}>
+                {target ? `Hit ${nameOf(target).split(" ")[0]} with it` : "Pick someone"}
+              </Button>
+              <button onClick={onDone} disabled={phase === "giving"} className="mt-1 h-11 w-full text-sm font-semibold text-muted">Decide later</button>
+            </div>
+          )}
+
+          {phase === "done" && (
+            <div className="mt-4 w-full max-w-xs animate-zoom">
+              <div className="flex items-center justify-center gap-2">
+                <Avatar name={nameOf(target)} src={members.find((m) => m.user_id === target)?.profile.avatar_url ?? null} size={40} />
+                <p className="text-sm text-muted">Sent to <b className="text-foreground">{nameOf(target)}</b>. They got a notification.</p>
+              </div>
               <Button size="lg" className="mt-5 w-full bg-[#ffd166] text-black hover:bg-[#ffd166]/90" onClick={share}>
-                <Share2 /> Flex it on the squad
+                <Share2 /> Post it in the feed
               </Button>
               <button onClick={onDone} className="mt-2 h-11 w-full text-sm font-semibold text-muted">Done</button>
             </div>
-          ) : (
-            <Button size="lg" className="mt-8 w-full max-w-xs bg-[#ffd166] text-black hover:bg-[#ffd166]/90" loading={phase === "spinning"} onClick={spin} disabled={phase !== "ready"}>
+          )}
+
+          {(phase === "ready" || phase === "spinning" || phase === "loading") && (
+            <Button size="lg" className="mt-8 w-full max-w-xs bg-[#ffd166] text-black hover:bg-[#ffd166]/90" loading={phase !== "ready"} onClick={spin} disabled={phase !== "ready"}>
               {phase === "spinning" ? "Spinning…" : "🎡 SPIN"}
             </Button>
           )}
@@ -526,7 +644,7 @@ function UnlockModal({ u, onClose }: { u: Unlock; onClose: () => void }) {
             {crown ? (level.level >= 2 ? `${level.name}!` : "You took the crown") : u.r.def.name}
           </D.Title>
           <D.Description className="relative mt-3 max-w-xs text-muted animate-rise [animation-delay:0.7s]">
-            {crown ? (level.level >= 2 ? level.tagline : "Every box checked before anyone else in the squad. Now spin for your crown tax.") : u.r.def.desc}
+            {crown ? (level.level >= 2 ? level.tagline : "Every box checked before anyone else. Spin the wheel and pick who in the squad takes the hit.") : u.r.def.desc}
           </D.Description>
           <div className="relative mt-10 flex w-full max-w-xs flex-col gap-3 animate-rise [animation-delay:0.85s]">
             {crown ? (

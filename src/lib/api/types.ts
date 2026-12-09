@@ -305,13 +305,15 @@ export interface Crown {
   crowned_at: string;
 }
 
-/** The crown winner's wheel result: extra work on `applies_on`. */
+/** The crown winner's wheel result. The winner hands it to `target_id`, who does the extra on `applies_on`. */
 export interface CrownSpin {
   group_id: string;
   won_on: string;
   user_id: string;
   perk: string;
-  applies_on: string;
+  /** null until the winner picks someone */
+  target_id: string | null;
+  applies_on: string | null;
 }
 
 export interface DayStat {
@@ -386,6 +388,8 @@ export interface Api {
   syncCrown(groupId: string): Promise<void>;
   /** Spin once for a crown you hold (server picks the result). */
   spinCrownWheel(date: string): Promise<string>;
+  /** Hand your wheel result to a squad member. Returns the day it lands on. */
+  giveCrownPerk(date: string, targetId: string): Promise<string>;
   // daily
   getLog(date: string): Promise<DailyLog | null>;
   getLogs(from: string, to: string): Promise<DailyLog[]>;

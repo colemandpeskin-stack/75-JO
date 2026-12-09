@@ -155,7 +155,7 @@ function recompute(db: DemoDB, date: string) {
   const journal = db.journals.find((j) => j.log_date === date);
   const hasJournal = !!journal && (journal.body.trim().length > 0 || Object.keys(journal.prompts).length > 0);
   const hasPhoto = db.photos.some((p) => p.log_date === date);
-  const perks = (db.spins ?? []).filter((x) => x.applies_on === date && x.user_id === DEMO_USER_ID).map((x) => x.perk);
+  const perks = (db.spins ?? []).filter((x) => x.applies_on === date && x.target_id === DEMO_USER_ID).map((x) => x.perk);
   const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks, bonus: bonusFor(perks) });
   Object.assign(log, {
     protein_g: protein,
@@ -703,9 +703,25 @@ export function createDemoApi(): Api {
         const existing = d.spins.find((s) => s.won_on === date);
         if (existing) return existing.perk;
         const perk = PERK_KEYS[Math.floor(Math.random() * PERK_KEYS.length)]!;
-        d.spins.push({ group_id: c.group_id, won_on: date, user_id: DEMO_USER_ID, perk, applies_on: addDays(date, 1) });
-        if (d.logs.some((l) => l.log_date === addDays(date, 1))) recompute(d, addDays(date, 1));
+        d.spins.push({ group_id: c.group_id, won_on: date, user_id: DEMO_USER_ID, perk, target_id: null, applies_on: null });
         return perk;
+      }),
+    giveCrownPerk: (date, targetId) =>
+      mutate((d) => {
+        const s = (d.spins ?? []).find((x) => x.won_on === date && x.user_id === DEMO_USER_ID);
+        if (!s) throw new Error("Spin the crown wheel first");
+        if (s.target_id) throw new Error("You already handed this one out");
+        if (targetId === DEMO_USER_ID) throw new Error("Pick someone else in the squad");
+        if (!d.members.some((m) => m.user_id === targetId)) throw new Error("That person isn't in your squad");
+        const done = (uid: string) => d.friendStats.some((x) => x.user_id === uid && x.log_date === date && x.completion >= 100);
+        let day = date;
+        if (done(targetId)) {
+          if (d.members.some((m) => m.user_id !== DEMO_USER_ID && !done(m.user_id))) throw new Error("They already finished today. Pick someone still grinding");
+          day = addDays(date, 1);
+        }
+        s.target_id = targetId;
+        s.applies_on = day;
+        return day;
       }),
     getCrowns: () => read((d) => [...(d.crowns ?? [])].sort((a, b) => a.log_date.localeCompare(b.log_date))),
     getChirps: (_gid, before, limit = 50) =>
