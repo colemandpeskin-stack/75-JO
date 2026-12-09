@@ -124,4 +124,7 @@ begin
   return new;
 end $$;
 
+-- re-score recent days so anyone hit with a crown extra gets their normal targets back
+update public.daily_logs set updated_at = now() where log_date >= current_date - 2;
+
 notify pgrst, 'reload schema';
