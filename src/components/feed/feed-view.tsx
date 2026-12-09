@@ -13,6 +13,8 @@ import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { compressImage } from "@/lib/image";
 import { useDraft } from "@/lib/use-draft";
+import { BADGES } from "@/lib/badges";
+import { Medal } from "@/components/badges/awards";
 import { relativeTime } from "@/lib/dates";
 import { REACTIONS, type Comment, type Post, type PostKind, type Reaction } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
@@ -335,6 +337,24 @@ function PostCard({ post, urls, onChange, onDeleted }: { post: Post; urls: Recor
         <div className="mx-4 mb-3 rounded-2xl bg-gradient-to-br from-[#0d2a1a] to-surface-2 p-5">
           <p className="font-display text-4xl font-black italic text-volt">DAY {String(post.meta.day ?? "")}</p>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">Locked in</p>
+        </div>
+      )}
+      {typeof post.meta.badge === "string" && BADGES.some((b) => b.id === post.meta.badge) && (
+        <div className="mx-4 mb-3 flex items-center gap-4 rounded-2xl bg-gradient-to-br from-[#2a2205] to-surface-2 p-4">
+          <Medal r={{ def: BADGES.find((b) => b.id === post.meta.badge)!, earned: true, value: 1, progress: 1 }} size={56} />
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#ffd166]">Badge unlocked</p>
+            <p className="font-display text-2xl font-black italic">{BADGES.find((b) => b.id === post.meta.badge)!.name}</p>
+          </div>
+        </div>
+      )}
+      {post.meta.crown === true && (
+        <div className="mx-4 mb-3 flex items-center gap-4 rounded-2xl bg-gradient-to-br from-[#2a2205] to-surface-2 p-4">
+          <span className="text-5xl animate-crown">👑</span>
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#ffd166]">Today&apos;s crown</p>
+            <p className="font-display text-2xl font-black italic">First to 100%</p>
+          </div>
         </div>
       )}
       {post.body && <p className="whitespace-pre-wrap px-4 pb-3 text-[15px] leading-relaxed">{post.body}</p>}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera, Send, Check, ChevronDown, Copy, Crown, Flame, Settings, Share2, Users, BookOpen, Dumbbell, CalendarCheck2 } from "lucide-react";
 import { useApp } from "./app-provider";
 import { ChirpLinkCard } from "@/components/chirps/chirps";
+import { BadgeBoard, CrownCard, useAwards } from "@/components/badges/awards";
 import { Card, Eyebrow, SectionTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -27,6 +28,7 @@ export function SquadView() {
   const [stats, setStats] = React.useState<DayStat[]>([]);
   const [range, setRange] = React.useState<Range>("overall");
   const [expanded, setExpanded] = React.useState<string | null>(null);
+  const awards = useAwards();
 
   React.useEffect(() => {
     if (!me.group) return;
@@ -83,6 +85,8 @@ export function SquadView() {
         </div>
       </Card>
 
+      {awards && <CrownCard data={awards} />}
+
       <div>
         <SectionTitle>Leaderboard</SectionTitle>
         <Segmented
@@ -114,6 +118,7 @@ export function SquadView() {
                         {m.profile.display_name ?? m.profile.username}
                         {isMe && <span className="text-xs font-normal text-muted">(you)</span>}
                         {m.role === "admin" && <Crown className="size-3.5 text-flame" />}
+                        {awards?.todayCrown?.user_id === m.user_id && <span title="Today's crown">👑</span>}
                       </p>
                       <div className="mt-1 flex items-center gap-3 text-xs text-muted">
                         <span className="flex items-center gap-1">
@@ -148,6 +153,8 @@ export function SquadView() {
         </Card>
         <p className="mt-2 text-center text-xs text-dim">Ranked on consistency only — never weight, physique or alcohol.</p>
       </div>
+
+      {awards && <BadgeBoard data={awards} />}
 
       <SquadPhotos />
 

@@ -28,9 +28,10 @@ import type {
   Task,
   Workout,
   PostKind,
+  Crown,
 } from "./types";
 
-const KEY = "lockin-demo-db-v4";
+const KEY = "lockin-demo-db-v5";
 export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
 
 interface RawPost {
@@ -68,6 +69,7 @@ interface DemoDB {
   notifications: AppNotification[];
   chirps: Chirp[];
   split: Split | null;
+  crowns: Crown[];
 }
 
 // deterministic PRNG so the demo looks the same on every load
@@ -164,6 +166,9 @@ function recompute(db: DemoDB, date: string) {
     core_complete: ev.coreComplete,
     updated_at: new Date().toISOString(),
   });
+  if (db.group && date === todayInTz(db.settings.timezone) && log.completion >= 100 && !(db.crowns ??= []).some((c) => c.log_date === date)) {
+    db.crowns.push({ group_id: db.group.id, log_date: date, user_id: DEMO_USER_ID, crowned_at: new Date().toISOString() });
+  }
   return log;
 }
 
@@ -223,6 +228,7 @@ function seed(): DemoDB {
     tasks: [],
     logs: [],
     friendStats: [],
+    crowns: [],
     workouts: [],
     nutrition: [],
     journals: [],
@@ -324,6 +330,21 @@ function seed(): DemoDB {
       });
     }
   });
+
+  // daily crowns: first to 100% each past day
+  const cr = rng(777);
+  for (let i = 0; i < 23; i++) {
+    const date = addDays(start, i);
+    const contenders = [
+      ...db.friendStats.filter((x) => x.log_date === date && x.completion >= 100).map((x) => x.user_id),
+      ...db.logs.filter((l) => l.log_date === date && l.completion >= 100).map(() => DEMO_USER_ID),
+    ];
+    if (!contenders.length) continue;
+    const winner = contenders[Math.floor(cr() * contenders.length)]!;
+    const at = new Date(zonedToIso(date, "07:00", tz));
+    at.setMinutes(at.getMinutes() + Math.floor(cr() * 600));
+    db.crowns.push({ group_id: group.id, log_date: date, user_id: winner, crowned_at: at.toISOString() });
+  }
 
   const hoursAgo = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
   const post = (user: string, kind: PostKind, body: string, h: number, meta: Record<string, unknown> = {}): string => {
@@ -668,6 +689,7 @@ export function createDemoApi(): Api {
         return structuredClone(d.split);
       }),
     deleteSplit: () => mutate((d) => void (d.split = null)),
+    getCrowns: () => read((d) => [...(d.crowns ?? [])].sort((a, b) => a.log_date.localeCompare(b.log_date))),
     getChirps: (_gid, before, limit = 50) =>
       read((d) => d.chirps.filter((c) => !before || c.created_at < before).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit)),
     deleteChirp: (id) => mutate((d) => void (d.chirps = d.chirps.filter((c) => c.id !== id))),

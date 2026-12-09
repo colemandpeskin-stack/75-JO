@@ -1,4 +1,5 @@
 "use client";
+import { MyBadges } from "@/components/badges/awards";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -93,6 +94,8 @@ export function MeView() {
           </Link>
         ))}
       </div>
+
+      <MyBadges />
 
       <Card className="space-y-4">
         <SectionTitle>Profile</SectionTitle>

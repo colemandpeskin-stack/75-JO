@@ -17,6 +17,7 @@ import type { DailyLog, RushPass } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { useDay } from "./use-day";
 import { Checklist, ProteinCard, ReadingCard, SleepWeightCard, StudyCard, WaterCard } from "./trackers";
+import { CrownCard, useAwards } from "@/components/badges/awards";
 import { DayCompleteCard, ExcuseCard, GroupSummary, JournalCard, PhotoCard, RushPassCard, WorkoutsCard } from "./sections";
 
 export function TodayView() {
@@ -36,6 +37,7 @@ export function TodayView() {
 function DayView({ date, start }: { date: string; start: string }) {
   const { api, today, phase } = useApp();
   const day = useDay(date);
+  const awards = useAwards();
   const [history, setHistory] = React.useState<DailyLog[]>([]);
   const [passes, setPasses] = React.useState<RushPass[]>([]);
   const n = dayNumber(start, date);
@@ -116,6 +118,8 @@ function DayView({ date, start }: { date: string; start: string }) {
       </Card>
 
       {ev.coreComplete && <DayCompleteCard dayNumber={n} date={date} />}
+
+      {isToday && awards && <CrownCard data={awards} />}
 
       <Checklist day={day} />
       <WorkoutsCard day={day} date={date} />

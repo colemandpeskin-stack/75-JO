@@ -6,6 +6,8 @@ import { evaluateDay } from "@/lib/challenge";
 import type { DailyLog, Journal, LogPatch, NutritionEntry, Photo, Workout } from "@/lib/api/types";
 import { errorMessage } from "@/lib/utils";
 
+export const AWARDS_REFRESH = "lockin-awards-refresh";
+
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
 export function useDay(date: string) {
@@ -32,6 +34,7 @@ export function useDay(date: string) {
         api.listPhotos(),
       ]);
       setLog(l);
+      window.dispatchEvent(new Event(AWARDS_REFRESH));
       setWorkouts(w);
       setNutrition(n);
       setJournal(j);
@@ -55,6 +58,7 @@ export function useDay(date: string) {
     setSaveState("saving");
     try {
       const saved = await api.saveLog(date, patch);
+      window.dispatchEvent(new Event(AWARDS_REFRESH));
       // keep any edits made while the request was in flight
       setLog((prev) => ({ ...saved, ...prev, ...pending.current, rush_used: saved.rush_used, completion: saved.completion, core_complete: saved.core_complete }));
       setSaveState("saved");

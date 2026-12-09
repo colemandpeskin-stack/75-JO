@@ -297,6 +297,14 @@ export interface Comment {
   author: Profile;
 }
 
+/** First squad member to hit 100% on a day. Written by the server. */
+export interface Crown {
+  group_id: string;
+  log_date: string;
+  user_id: string;
+  crowned_at: string;
+}
+
 export interface DayStat {
   user_id: string;
   log_date: string;
@@ -363,6 +371,7 @@ export interface Api {
   addTask(groupId: string, label: string): Promise<void>;
   deleteTask(id: string): Promise<void>;
   groupDayStats(groupId: string): Promise<DayStat[]>;
+  getCrowns(groupId: string): Promise<Crown[]>;
   // daily
   getLog(date: string): Promise<DailyLog | null>;
   getLogs(from: string, to: string): Promise<DailyLog[]>;

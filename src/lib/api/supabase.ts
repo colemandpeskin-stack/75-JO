@@ -2,7 +2,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { getBrowserSupabase } from "../supabase/client";
 import { uid as newId } from "../utils";
-import type {
+import type { Crown,
   Api,
   AppNotification,
   Challenge,
@@ -244,6 +244,12 @@ export function createSupabaseApi(): Api {
     },
     async deleteTask(id) {
       must(await sb.from("tasks").delete().eq("id", id));
+    },
+    async getCrowns(groupId) {
+      const res = await sb.from("day_crowns").select("group_id, log_date, user_id, crowned_at").eq("group_id", groupId).order("log_date");
+      // before migration 0005 the table doesn't exist: just no crowns yet
+      if (res.error) return [];
+      return res.data as Crown[];
     },
     async groupDayStats(groupId) {
       const rows = must<DayStat[]>(await sb.rpc("group_day_stats", { gid: groupId }));
