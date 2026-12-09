@@ -50,7 +50,7 @@ export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: stri
   const toast = useToast();
   const [open, setOpen] = React.useState(false);
   const [preset, setPreset] = React.useState<{ name: string; exercises: Exercise[] } | null>(null);
-  const checks = workoutChecks(day.workouts, day.bonus);
+  const checks = workoutChecks(day.workouts);
 
   // "Start this workout" from the Coach lands here with a pre-filled session
   React.useEffect(() => {
@@ -92,8 +92,8 @@ export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: stri
       </SectionTitle>
       <div className="mb-4 grid grid-cols-2 gap-2 text-center text-[11px] font-semibold uppercase tracking-wider">
         {[
-          { ok: checks.lift, label: `${checks.lift ? "✓ " : ""}${checks.liftMin}m lift${day.bonus.lift ? " 👑" : ""}` },
-          { ok: checks.cardio, label: `${checks.cardio ? "✓ " : ""}${checks.cardioMin}m cardio${day.bonus.cardio ? " 👑" : ""}` },
+          { ok: checks.lift, label: checks.lift ? "✓ 45m lift" : "45m lift" },
+          { ok: checks.cardio, label: checks.cardio ? "✓ 45m cardio" : "45m cardio" },
         ].map((c) => (
           <div key={c.label} className={cn("rounded-xl border px-2 py-2", c.ok ? "border-volt/40 bg-volt/10 text-volt" : "border-line text-muted")}>
             {c.label}

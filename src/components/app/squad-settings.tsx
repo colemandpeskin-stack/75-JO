@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bird, Camera, Crown, Lock, LogOut, Plus, RefreshCw, Trash2, UserMinus, X } from "lucide-react";
+import { ArrowLeft, Bird, Camera, Lock, LogOut, Plus, RefreshCw, ShieldCheck, Trash2, UserMinus, X } from "lucide-react";
 import { useApp } from "./app-provider";
 import { InviteCard } from "./squad-view";
 import { Card, SectionTitle } from "@/components/ui/card";
@@ -259,7 +259,7 @@ export function SquadSettings() {
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 truncate font-semibold">
                   {m.profile.display_name}
-                  {m.role === "admin" && <Crown className="size-3.5 text-flame" />}
+                  {m.role === "admin" && <ShieldCheck className="size-3.5 text-flame" />}
                 </p>
                 <p className="text-xs text-muted">@{m.profile.username ?? "—"}</p>
               </div>
@@ -271,7 +271,7 @@ export function SquadSettings() {
                     aria-label={`Make ${m.profile.display_name} admin`}
                     onClick={() => confirm(`Make ${m.profile.display_name} the squad admin? You'll lose admin rights.`) && run("admin", () => api.transferAdmin(g.id, m.user_id), "Admin transferred")}
                   >
-                    <Crown />
+                    <ShieldCheck />
                   </Button>
                   <Button
                     size="sm"

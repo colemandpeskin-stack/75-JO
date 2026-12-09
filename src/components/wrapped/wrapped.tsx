@@ -10,7 +10,6 @@ import { useToast } from "@/components/ui/toast";
 import { CountFromZero, fireConfetti, haptic } from "@/components/ui/motion";
 import { useAwards, type AwardsData } from "@/components/badges/awards";
 import { CHALLENGE_DAYS } from "@/lib/challenge";
-import { crownLevel } from "@/lib/crowns";
 import { formatDate } from "@/lib/dates";
 import { buildWeek, completedWeeks, topBy, type WeekLine, type WeekWrapped } from "@/lib/wrapped";
 import { cn, errorMessage } from "@/lib/utils";
@@ -103,26 +102,6 @@ function buildSlides(w: WeekWrapped, squad: string): Slide[] {
         </>
       ),
     });
-  const king = topBy(L, (l) => l.crowns * 10 + l.crownRun);
-  if (king && king.crowns > 0) {
-    const lvl = crownLevel(king.crownRun);
-    slides.push({
-      bg: `radial-gradient(90% 60% at 50% 30%, ${lvl.glow}, transparent), linear-gradient(160deg,#1b1405,#0a0a0a)`,
-      body: (
-        <>
-          <Kicker>👑 Crown collector</Kicker>
-          <div className="mt-10">
-            <Hero l={king} ring={lvl.ring} />
-          </div>
-          <Big>{first(king.name)}</Big>
-          <Sub>
-            {king.crowns} crown{king.crowns === 1 ? "" : "s"} this week
-            {king.crownRun >= 2 ? `, including a ${king.crownRun}-day run (${lvl.name})` : ""}. {w.totalCrowns} crowns handed out in total.
-          </Sub>
-        </>
-      ),
-    });
-  }
   const horse = topBy(L, (l) => l.minutes);
   if (horse && horse.minutes > 0)
     slides.push({
@@ -211,6 +190,30 @@ function buildSlides(w: WeekWrapped, squad: string): Slide[] {
         </>
       ),
     });
+  if (w.totalJo > 0) {
+    const jo = [...L].sort((a, b) => b.jo - a.jo);
+    slides.push({
+      bg: "radial-gradient(90% 60% at 50% 30%, #38bdf855, transparent), linear-gradient(160deg,#04162a,#0a0a0a)",
+      body: (
+        <>
+          <Kicker>💦 JO report</Kicker>
+          <Big className="text-[#7dd3fc]">
+            <CountFromZero value={w.totalJo} />
+          </Big>
+          <Sub>Squad total this week. Full honesty board:</Sub>
+          <ol className="mx-auto mt-5 w-full max-w-xs space-y-1.5 text-left">
+            {jo.map((l) => (
+              <li key={l.userId} className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2 animate-rise">
+                <Avatar name={l.name} src={l.avatar} size={28} />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{l.name}</span>
+                <span className="font-display text-xl font-black tabular">{l.jo}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      ),
+    });
+  }
   slides.push({
     bg: "linear-gradient(160deg,#0d0d0d,#0a0a0a 50%,#07140d)",
     body: (
@@ -226,7 +229,6 @@ function buildSlides(w: WeekWrapped, squad: string): Slide[] {
               <span className={cn("w-6 text-center font-display text-xl font-black", i === 0 ? "text-[#ffd166]" : "text-white/60")}>{i + 1}</span>
               <Avatar name={l.name} src={l.avatar} size={34} />
               <span className="min-w-0 flex-1 truncate font-semibold">{l.name}</span>
-              {l.crowns > 0 && <span className="text-xs">{l.crowns}👑</span>}
               <span className="font-display text-xl font-black tabular">{Math.round(l.avg)}%</span>
             </li>
           ))}
@@ -259,12 +261,10 @@ export function WrappedStory({ week, onClose }: { week: WeekWrapped; onClose: ()
     setSharing(true);
     try {
       const mvp = week.lines[0];
-      const king = topBy(week.lines, (l) => l.crowns);
       const horse = topBy(week.lines, (l) => l.minutes);
       const parts = [
         `📊 Week ${week.week} Wrapped: squad average ${Math.round(week.squadAvg)}%.`,
         mvp && `🥇 MVP ${mvp.name} (${Math.round(mvp.avg)}%)`,
-        king && king.crowns > 0 && `👑 ${king.name} (${king.crowns} crowns)`,
         horse && horse.minutes > 0 && `💪 ${horse.name} (${Math.round(horse.minutes / 60)}h trained)`,
       ].filter(Boolean);
       await api.createPost({ group_id: me.group.id, kind: "milestone", body: parts.join("\n"), meta: { wrapped: week.week } });
@@ -347,7 +347,7 @@ function useWeeks(data: AwardsData | null) {
   return React.useMemo(() => {
     if (!data || !g) return [];
     const n = completedWeeks(g.start_date, today, CHALLENGE_DAYS);
-    return Array.from({ length: n }, (_, k) => buildWeek(k + 1, g.start_date, data.members, data.stats, data.crowns));
+    return Array.from({ length: n }, (_, k) => buildWeek(k + 1, g.start_date, data.members, data.stats));
   }, [data, g, today]);
 }
 
@@ -365,7 +365,7 @@ export function WrappedCard({ data }: { data: AwardsData }) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-volt">New · Week {latest.week}</p>
           <p className="mt-1 font-display text-4xl font-black italic leading-none">Squad Wrapped</p>
           <p className="mt-2 text-sm text-muted">
-            MVP, crown collector, workhorse and more. Tap to watch. ▶
+            MVP, workhorse, bookworm and more. Tap to watch. ▶
           </p>
         </Card>
       </button>

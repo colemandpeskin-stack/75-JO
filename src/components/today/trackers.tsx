@@ -147,7 +147,7 @@ function TaskRow({ t, onClick, readOnly, busy }: { t: TaskStatus; onClick: () =>
 export function WaterCard({ day, readOnly }: { day: DayData; readOnly?: boolean }) {
   const { me } = useApp();
   const water = day.log?.water_oz ?? 0;
-  const target = me.settings.water_target_oz + day.bonus.water;
+  const target = me.settings.water_target_oz;
   const set = (v: number) => day.patch({ water_oz: Math.max(0, Math.min(400, v)) });
   const pct = Math.min(1, water / target);
   return (
@@ -217,7 +217,7 @@ export function ProteinCard({ day, date, readOnly }: { day: DayData; date: strin
   const [label, setLabel] = React.useState("");
   const [grams, setGrams] = React.useState("");
   const [busy, setBusy] = React.useState(false);
-  const target = me.settings.protein_target + day.bonus.protein;
+  const target = me.settings.protein_target;
 
   async function add(l: string, g: number) {
     if (!g || g < 1 || g > 300) return toast("Enter 1–300 g", "error");
@@ -307,7 +307,7 @@ export function ProteinCard({ day, date, readOnly }: { day: DayData; date: strin
 export function ReadingCard({ day, readOnly }: { day: DayData; readOnly?: boolean }) {
   const { me } = useApp();
   const pages = day.log?.pages_read ?? 0;
-  const target = me.settings.pages_target + day.bonus.pages;
+  const target = me.settings.pages_target;
   const set = (v: number) => day.patch({ pages_read: Math.max(0, Math.min(2000, v)) });
   return (
     <Card id="reading" className="scroll-mt-24">
@@ -395,11 +395,11 @@ export function StudyCard({ day, readOnly }: { day: DayData; readOnly?: boolean 
       <div className="flex items-end justify-between gap-4">
         <p className="font-display text-5xl font-black tabular">
           <CountUp value={mins} duration={600} />
-          <span className="text-lg text-muted"> / {STUDY_TARGET + day.bonus.study} min</span>
+          <span className="text-lg text-muted"> / {STUDY_TARGET} min</span>
         </p>
-        {mins >= STUDY_TARGET + day.bonus.study && <span className="mb-2 text-xs font-semibold uppercase tracking-wider text-volt">Done</span>}
+        {mins >= STUDY_TARGET && <span className="mb-2 text-xs font-semibold uppercase tracking-wider text-volt">Done</span>}
       </div>
-      <Bar value={mins / (STUDY_TARGET + day.bonus.study)} className="mt-3" />
+      <Bar value={mins / STUDY_TARGET} className="mt-3" />
       {!readOnly && (
         <>
           <button

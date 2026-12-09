@@ -4,7 +4,7 @@
 // profile has is_demo = true and the UI shows a persistent DEMO banner.
 
 import { addDays, ageOn, detectTimeZone, todayInTz, zonedToIso } from "../dates";
-import { PERK_KEYS, bonusFor, evaluateDay } from "../challenge";
+import { evaluateDay } from "../challenge";
 import { generateSplit } from "../coach";
 import { blobToDataUrl, compressImage } from "../image";
 import { uid } from "../utils";
@@ -28,11 +28,9 @@ import type {
   Task,
   Workout,
   PostKind,
-  Crown,
-  CrownSpin,
 } from "./types";
 
-const KEY = "lockin-demo-db-v5";
+const KEY = "lockin-demo-db-v6";
 export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
 
 interface RawPost {
@@ -70,8 +68,6 @@ interface DemoDB {
   notifications: AppNotification[];
   chirps: Chirp[];
   split: Split | null;
-  crowns: Crown[];
-  spins: CrownSpin[];
 }
 
 // deterministic PRNG so the demo looks the same on every load
@@ -120,6 +116,7 @@ function emptyLog(userId: string, date: string): DailyLog {
     water_oz: 0,
     pages_read: 0,
     study_min: 0,
+    jo_count: 0,
     sleep_hours: null,
     creatine: false,
     bed_made: false,
@@ -155,8 +152,7 @@ function recompute(db: DemoDB, date: string) {
   const journal = db.journals.find((j) => j.log_date === date);
   const hasJournal = !!journal && (journal.body.trim().length > 0 || Object.keys(journal.prompts).length > 0);
   const hasPhoto = db.photos.some((p) => p.log_date === date);
-  const perks = (db.spins ?? []).filter((x) => x.applies_on === date && x.target_id === DEMO_USER_ID).map((x) => x.perk);
-  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks, bonus: bonusFor(perks) });
+  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks });
   Object.assign(log, {
     protein_g: protein,
     workout_count: workouts.length,
@@ -169,9 +165,6 @@ function recompute(db: DemoDB, date: string) {
     core_complete: ev.coreComplete,
     updated_at: new Date().toISOString(),
   });
-  if (db.group && date === todayInTz(db.settings.timezone) && log.completion >= 100 && !(db.crowns ??= []).some((c) => c.log_date === date)) {
-    db.crowns.push({ group_id: db.group.id, log_date: date, user_id: DEMO_USER_ID, crowned_at: new Date().toISOString() });
-  }
   return log;
 }
 
@@ -231,8 +224,6 @@ function seed(): DemoDB {
     tasks: [],
     logs: [],
     friendStats: [],
-    crowns: [],
-    spins: [],
     workouts: [],
     nutrition: [],
     journals: [],
@@ -331,24 +322,10 @@ function seed(): DemoDB {
         workouts: done ? 2 : fr() > 0.5 ? 2 : 1,
         workout_minutes: done ? 100 + Math.floor(fr() * 40) : 50,
         pages: done ? 10 + Math.floor(fr() * 20) : Math.floor(fr() * 10),
+        jo: fr() < 0.2 ? 1 : 0,
       });
     }
   });
-
-  // daily crowns: first to 100% each past day
-  const cr = rng(777);
-  for (let i = 0; i < 23; i++) {
-    const date = addDays(start, i);
-    const contenders = [
-      ...db.friendStats.filter((x) => x.log_date === date && x.completion >= 100).map((x) => x.user_id),
-      ...db.logs.filter((l) => l.log_date === date && l.completion >= 100).map(() => DEMO_USER_ID),
-    ];
-    if (!contenders.length) continue;
-    const winner = contenders[Math.floor(cr() * contenders.length)]!;
-    const at = new Date(zonedToIso(date, "07:00", tz));
-    at.setMinutes(at.getMinutes() + Math.floor(cr() * 600));
-    db.crowns.push({ group_id: group.id, log_date: date, user_id: winner, crowned_at: at.toISOString() });
-  }
 
   const hoursAgo = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
   const post = (user: string, kind: PostKind, body: string, h: number, meta: Record<string, unknown> = {}): string => {
@@ -549,7 +526,7 @@ export function createDemoApi(): Api {
         ...d.friendStats.filter((s) => d.members.some((m) => m.user_id === s.user_id)),
         ...d.logs.map((l) => ({
           user_id: DEMO_USER_ID, log_date: l.log_date, completion: l.completion, core_complete: l.core_complete, excused: l.status === "excused",
-          workouts: l.workout_count, workout_minutes: l.workout_minutes, pages: l.pages_read,
+          workouts: l.workout_count, workout_minutes: l.workout_minutes, pages: l.pages_read, jo: l.jo_count ?? 0,
         })),
       ]),
 
@@ -693,37 +670,6 @@ export function createDemoApi(): Api {
         return structuredClone(d.split);
       }),
     deleteSplit: () => mutate((d) => void (d.split = null)),
-    getSpins: () => read((d) => [...(d.spins ?? [])]),
-    syncCrown: async () => {},
-    spinCrownWheel: (date) =>
-      mutate((d) => {
-        const c = (d.crowns ?? []).find((x) => x.log_date === date && x.user_id === DEMO_USER_ID);
-        if (!c) throw new Error("Only the crown holder can spin the wheel");
-        d.spins ??= [];
-        const existing = d.spins.find((s) => s.won_on === date);
-        if (existing) return existing.perk;
-        const perk = PERK_KEYS[Math.floor(Math.random() * PERK_KEYS.length)]!;
-        d.spins.push({ group_id: c.group_id, won_on: date, user_id: DEMO_USER_ID, perk, target_id: null, applies_on: null });
-        return perk;
-      }),
-    giveCrownPerk: (date, targetId) =>
-      mutate((d) => {
-        const s = (d.spins ?? []).find((x) => x.won_on === date && x.user_id === DEMO_USER_ID);
-        if (!s) throw new Error("Spin the crown wheel first");
-        if (s.target_id) throw new Error("You already handed this one out");
-        if (targetId === DEMO_USER_ID) throw new Error("Pick someone else in the squad");
-        if (!d.members.some((m) => m.user_id === targetId)) throw new Error("That person isn't in your squad");
-        const done = (uid: string) => d.friendStats.some((x) => x.user_id === uid && x.log_date === date && x.completion >= 100);
-        let day = date;
-        if (done(targetId)) {
-          if (d.members.some((m) => m.user_id !== DEMO_USER_ID && !done(m.user_id))) throw new Error("They already finished today. Pick someone still grinding");
-          day = addDays(date, 1);
-        }
-        s.target_id = targetId;
-        s.applies_on = day;
-        return day;
-      }),
-    getCrowns: () => read((d) => [...(d.crowns ?? [])].sort((a, b) => a.log_date.localeCompare(b.log_date))),
     getChirps: (_gid, before, limit = 50) =>
       read((d) => d.chirps.filter((c) => !before || c.created_at < before).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit)),
     deleteChirp: (id) => mutate((d) => void (d.chirps = d.chirps.filter((c) => c.id !== id))),

@@ -1,5 +1,5 @@
 import { addDays, diffDays } from "./dates";
-import type { Crown, DayStat, Member } from "./api/types";
+import type { DayStat, Member } from "./api/types";
 
 export interface WeekLine {
   userId: string;
@@ -11,8 +11,7 @@ export interface WeekLine {
   minutes: number;
   workouts: number;
   pages: number;
-  crowns: number;
-  crownRun: number; // longest back-to-back crowns inside the week
+  jo: number;
   prevAvg: number | null;
 }
 
@@ -26,7 +25,7 @@ export interface WeekWrapped {
   possibleDays: number;
   totalMinutes: number;
   totalPages: number;
-  totalCrowns: number;
+  totalJo: number;
 }
 
 /** Number of fully finished challenge weeks (week 1 = days 1–7). */
@@ -46,20 +45,13 @@ function avgOver(stats: DayStat[], userId: string, from: string) {
   return sum / 7;
 }
 
-export function buildWeek(week: number, groupStart: string, members: Member[], stats: DayStat[], crowns: Crown[]): WeekWrapped {
+export function buildWeek(week: number, groupStart: string, members: Member[], stats: DayStat[]): WeekWrapped {
   const start = addDays(groupStart, (week - 1) * 7);
   const end = addDays(start, 6);
   const inWeek = (d: string) => d >= start && d <= end;
 
   const lines = members.map((m): WeekLine => {
     const days = stats.filter((s) => s.user_id === m.user_id && inWeek(s.log_date));
-    const myCrowns = crowns.filter((c) => c.user_id === m.user_id && inWeek(c.log_date)).map((c) => c.log_date);
-    let run = 0;
-    let best = 0;
-    for (let i = 0; i < 7; i++) {
-      if (myCrowns.includes(addDays(start, i))) best = Math.max(best, ++run);
-      else run = 0;
-    }
     return {
       userId: m.user_id,
       name: m.profile.display_name ?? m.profile.username ?? "Squad member",
@@ -70,8 +62,7 @@ export function buildWeek(week: number, groupStart: string, members: Member[], s
       minutes: days.reduce((a, d) => a + d.workout_minutes, 0),
       workouts: days.reduce((a, d) => a + d.workouts, 0),
       pages: days.reduce((a, d) => a + d.pages, 0),
-      crowns: myCrowns.length,
-      crownRun: best,
+      jo: days.reduce((a, d) => a + (d.jo ?? 0), 0),
       prevAvg: week > 1 ? avgOver(stats, m.user_id, addDays(start, -7)) : null,
     };
   });
@@ -84,7 +75,7 @@ export function buildWeek(week: number, groupStart: string, members: Member[], s
     possibleDays: lines.length * 7,
     totalMinutes: lines.reduce((a, l) => a + l.minutes, 0),
     totalPages: lines.reduce((a, l) => a + l.pages, 0),
-    totalCrowns: lines.reduce((a, l) => a + l.crowns, 0),
+    totalJo: lines.reduce((a, l) => a + l.jo, 0),
   };
 }
 

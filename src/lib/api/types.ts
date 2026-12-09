@@ -138,6 +138,8 @@ export interface DailyLog {
   pages_read: number;
   /** Minutes of focused studying or work. */
   study_min: number;
+  /** JO tally for the day. Not part of the score; the squad can see it. */
+  jo_count: number;
   sleep_hours: number | null;
   creatine: boolean;
   bed_made: boolean;
@@ -171,6 +173,7 @@ export type LogPatch = Partial<
     | "water_oz"
     | "pages_read"
     | "study_min"
+    | "jo_count"
     | "sleep_hours"
     | "creatine"
     | "bed_made"
@@ -297,25 +300,6 @@ export interface Comment {
   author: Profile;
 }
 
-/** First squad member to hit 100% on a day. Written by the server. */
-export interface Crown {
-  group_id: string;
-  log_date: string;
-  user_id: string;
-  crowned_at: string;
-}
-
-/** The crown winner's wheel result. The winner hands it to `target_id`, who does the extra on `applies_on`. */
-export interface CrownSpin {
-  group_id: string;
-  won_on: string;
-  user_id: string;
-  perk: string;
-  /** null until the winner picks someone */
-  target_id: string | null;
-  applies_on: string | null;
-}
-
 export interface DayStat {
   user_id: string;
   log_date: string;
@@ -325,6 +309,8 @@ export interface DayStat {
   workouts: number;
   workout_minutes: number;
   pages: number;
+  /** JO tally for the day (visible to the squad) */
+  jo: number;
 }
 
 export interface AppNotification {
@@ -382,14 +368,6 @@ export interface Api {
   addTask(groupId: string, label: string): Promise<void>;
   deleteTask(id: string): Promise<void>;
   groupDayStats(groupId: string): Promise<DayStat[]>;
-  getCrowns(groupId: string): Promise<Crown[]>;
-  getSpins(groupId: string): Promise<CrownSpin[]>;
-  /** Ask the server to award today's crown if someone is at 100% and nobody has it. */
-  syncCrown(groupId: string): Promise<void>;
-  /** Spin once for a crown you hold (server picks the result). */
-  spinCrownWheel(date: string): Promise<string>;
-  /** Hand your wheel result to a squad member. Returns the day it lands on. */
-  giveCrownPerk(date: string, targetId: string): Promise<string>;
   // daily
   getLog(date: string): Promise<DailyLog | null>;
   getLogs(from: string, to: string): Promise<DailyLog[]>;
