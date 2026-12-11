@@ -17,7 +17,6 @@ A mobile-first social fitness challenge for college students and friend groups. 
 | **Feed** | Voluntary posts (workouts with exercises, day complete, PRs, meals, milestones, hype) with images, five reactions, comments, and notifications. Nothing is auto-posted. |
 | **Badges & crown** | 24 badges in bronze, silver, gold and legendary (streaks, perfect days, crowns, training, reading, grit, Squad MVP) with a full-screen unlock moment and one-tap "flex" to the feed. The **daily crown** goes to whoever finishes the 45-min lift, 45-min cardio and 1 hour of work earliest on their own local clock (it shows "leading" until nobody in a later timezone can beat it, then locks). |
 | **Weekly crown wheel** | On challenge day 7, 14, 21… whoever won the most crowns in the days before (ties all spin) spins a wheel of extra work (+5–15 min lift/cardio, pages, water, study, protein) and hands it to someone else. It's added to that person's next day and enforced by the scoring. |
-| **Food scan** | **Protein → Scan food with AI**: snap or pick a photo of a meal and Claude estimates protein, calories, carbs and fat per item. Edit the numbers, then add it. Protein counts toward the daily target; calories, carbs and fat show as daily totals. Needs `ANTHROPIC_API_KEY` in Vercel (server only). Demo mode returns a sample estimate. |
 | **JO counter** | A daily tally under the journal. It doesn't affect the score, and the squad sees everyone's today and challenge totals. |
 | **Coach** | Split builder: pick lifting days, goal, experience, equipment, session length and focus areas, and it builds a 7-day lifting rotation. Edit it, or type in your own. **Today** shows the planned session with suggested weights (progressive overload from your logged lifts) and a one-tap **Start this workout** that pre-fills the logger. Coach notes flag PRs, stalls and overdue muscle groups, with weekly sets per muscle. **Lifts** shows every exercise's history with an estimated-max trend. Rule-based, so it works offline and costs nothing. |
 | **Chirps** | Friends who *aren't* doing the challenge get a public chirp link (`/chirp/CODE`). No account needed: they roast the whole squad or one person, and it shows in **Feed → Chirps**, with a notification for whoever got chirped. The link can't be used to join. It's rate-limited, admins can delete any chirp or turn chirps off and reset the link, and members can delete chirps aimed at them. |
@@ -80,7 +79,6 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck`
    - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon` / publishable key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role` / secret key → `SUPABASE_SERVICE_ROLE_KEY` (server only)
-   - Optional, for food scanning: an Anthropic API key from [console.anthropic.com](https://console.anthropic.com) → `ANTHROPIC_API_KEY` (server only)
 6. Restart `npm run dev`. The app is now live: sign up, onboard, create a squad.
 
 ### Optional: push reminders when the app is closed

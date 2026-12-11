@@ -601,40 +601,13 @@ export function createDemoApi(): Api {
         if (w) recompute(d, w.log_date);
       }),
     getNutrition: (date) => read((d) => d.nutrition.filter((n) => n.log_date === date)),
-    addNutrition: (date, label, protein, macros) =>
+    addNutrition: (date, label, protein) =>
       mutate((d) => {
         assertDate(date);
-        if (protein < 0 || protein > 300) throw new Error("Protein must be between 0 and 300 g");
-        d.nutrition.push({
-          id: uid(),
-          log_date: date,
-          label,
-          protein_g: protein,
-          calories: macros?.calories ?? null,
-          carbs_g: macros?.carbs_g ?? null,
-          fat_g: macros?.fat_g ?? null,
-          created_at: new Date().toISOString(),
-        });
+        if (protein < 1 || protein > 300) throw new Error("Protein must be between 1 and 300 g");
+        d.nutrition.push({ id: uid(), log_date: date, label, protein_g: protein, created_at: new Date().toISOString() });
         recompute(d, date);
       }),
-    scanFood: async (_image, _mediaType, note) => {
-      // Demo: no AI call, just a believable plate after a short "thinking" pause.
-      await new Promise((r) => setTimeout(r, 1200));
-      return {
-        label: note ? note.slice(0, 40) : "Chicken, rice & broccoli",
-        calories: 640,
-        protein_g: 52,
-        carbs_g: 68,
-        fat_g: 16,
-        confidence: "medium",
-        notes: "Demo estimate. Assumed about 6 oz of chicken and a cup of rice.",
-        items: [
-          { name: "Grilled chicken breast", portion: "6 oz", calories: 280, protein_g: 48, carbs_g: 0, fat_g: 6 },
-          { name: "White rice", portion: "1 cup", calories: 240, protein_g: 4, carbs_g: 53, fat_g: 1 },
-          { name: "Broccoli with oil", portion: "1 cup", calories: 120, protein_g: 0, carbs_g: 15, fat_g: 9 },
-        ],
-      };
-    },
     deleteNutrition: (id) =>
       mutate((d) => {
         const n = d.nutrition.find((x) => x.id === id);

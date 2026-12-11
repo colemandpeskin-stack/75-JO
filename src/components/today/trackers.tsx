@@ -16,7 +16,6 @@ import type { LogPatch } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
 import type { DayData } from "./use-day";
 import { ProofPhoto, useProofCapture } from "./proof";
-import { FoodScanButton } from "./food-scan";
 
 // ---------------------------------------------------------------------
 // Checklist
@@ -219,10 +218,6 @@ export function ProteinCard({ day, date, readOnly }: { day: DayData; date: strin
   const [grams, setGrams] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const target = me.settings.protein_target + day.bonus.protein;
-  const macros = day.nutrition.reduce(
-    (a, n) => ({ calories: a.calories + (n.calories ?? 0), carbs: a.carbs + (n.carbs_g ?? 0), fat: a.fat + (n.fat_g ?? 0) }),
-    { calories: 0, carbs: 0, fat: 0 },
-  );
 
   async function add(l: string, g: number) {
     if (!g || g < 1 || g > 300) return toast("Enter 1–300 g", "error");
@@ -256,14 +251,8 @@ export function ProteinCard({ day, date, readOnly }: { day: DayData; date: strin
         <span className="text-lg text-muted"> / {target} g</span>
       </p>
       <Bar value={day.protein / target} className="mt-3" />
-      {macros.calories > 0 && (
-        <p className="mt-2 text-xs text-muted tabular">
-          <span className="font-semibold text-fg">{macros.calories.toLocaleString()}</span> cal · {macros.carbs} g carbs · {macros.fat} g fat
-        </p>
-      )}
       {!readOnly && (
         <>
-          <FoodScanButton date={date} onAdded={day.reload} disabled={busy} />
           <div className="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5">
             {QUICK.map((q) => (
               <button
@@ -297,7 +286,6 @@ export function ProteinCard({ day, date, readOnly }: { day: DayData; date: strin
             <li key={n.id} className="flex items-center justify-between py-2.5 text-sm">
               <span>{n.label}</span>
               <span className="flex items-center gap-3">
-                {!!n.calories && <span className="text-xs text-dim tabular">{n.calories} cal</span>}
                 <span className="font-semibold tabular">{n.protein_g} g</span>
                 {!readOnly && (
                   <button onClick={() => remove(n.id)} className="text-dim hover:text-danger" aria-label={`Remove ${n.label}`}>
