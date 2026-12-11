@@ -38,6 +38,16 @@ export interface Settings {
   notification_prefs: NotificationPrefs;
   active_group_id: string | null;
   onboarded: boolean;
+  /** Which photos the before/after slider uses. */
+  slider?: SliderPrefs | null;
+}
+
+export type Pose = "relaxed" | "flexed";
+/** before/after: photo ids (after = null means "my latest"); pose limits the photos used. */
+export interface SliderPrefs {
+  pose?: Pose | null;
+  before?: string | null;
+  after?: string | null;
 }
 
 export type LifestyleKey = "creatine" | "sleep" | "bed" | "no_social";
@@ -250,6 +260,7 @@ export interface Photo {
   log_date: string;
   storage_path: string;
   shared: boolean;
+  pose?: Pose | null;
   created_at: string;
 }
 
@@ -416,6 +427,7 @@ export interface Api {
   uploadPhoto(date: string, file: Blob): Promise<Photo>;
   deletePhoto(photo: Photo): Promise<void>;
   setPhotoShared(id: string, shared: boolean): Promise<void>;
+  setPhotoPose(id: string, pose: Pose | null): Promise<void>;
   photoUrls(paths: string[]): Promise<Record<string, string>>;
   uploadMedia(file: Blob): Promise<string>;
   mediaUrls(paths: string[]): Promise<Record<string, string>>;

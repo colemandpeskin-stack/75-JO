@@ -1,18 +1,41 @@
 "use client";
 import * as React from "react";
-import { ChevronsLeftRight, Pause, Play } from "lucide-react";
+import { Check, ChevronsLeftRight, Pause, Play, RefreshCw } from "lucide-react";
 import { Card, SectionTitle } from "@/components/ui/card";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/toast";
+import { useApp } from "@/components/app/app-provider";
 import { Segmented } from "@/components/ui/misc";
 import { diffDays, formatDate } from "@/lib/dates";
-import type { Photo } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+import type { Photo, Pose, SliderPrefs } from "@/lib/api/types";
+import { cn, errorMessage } from "@/lib/utils";
 
 export type Frame = { date: string; url: string };
 
-/** One frame per day (the last photo taken that day), oldest first. */
-export function framesFrom(photos: Photo[], urls: Record<string, string>): Frame[] {
+const byTime = (a: Photo, b: Photo) => a.log_date.localeCompare(b.log_date) || a.created_at.localeCompare(b.created_at);
+
+/** Photos limited to one pose (if any are tagged with it), oldest first. */
+export function posePool(photos: Photo[], pose?: Pose | null) {
+  const all = [...photos].sort(byTime);
+  if (!pose) return all;
+  const tagged = all.filter((p) => p.pose === pose);
+  return tagged.length ? tagged : all;
+}
+
+/** The two photos the slider should use, from the saved picks (falls back to first vs. latest). */
+export function resolvePair(photos: Photo[], prefs?: SliderPrefs | null): { before: Photo; after: Photo } | null {
+  const pool = posePool(photos, prefs?.pose);
+  const find = (id?: string | null) => (id ? photos.find((p) => p.id === id) : undefined);
+  const before = find(prefs?.before) ?? pool[0];
+  const after = find(prefs?.after) ?? pool[pool.length - 1];
+  if (!before || !after || before.id === after.id) return null;
+  return { before, after };
+}
+
+/** One frame per day (the last photo that day, matching the pose if tagged), oldest first. */
+export function framesFrom(photos: Photo[], urls: Record<string, string>, pose?: Pose | null): Frame[] {
   const byDay = new Map<string, string>();
-  for (const p of [...photos].sort((a, b) => a.log_date.localeCompare(b.log_date) || a.created_at.localeCompare(b.created_at))) {
+  for (const p of posePool(photos, pose)) {
     const url = urls[p.storage_path];
     if (url) byDay.set(p.log_date, url);
   }
@@ -211,27 +234,47 @@ export function DayScrubber({ frames, start }: { frames: Frame[]; start: string 
   );
 }
 
-/** Progress → Photos: before/after slider + day-by-day scrubber. */
-export function TransformationCard({ photos, urls, start }: { photos: Photo[]; urls: Record<string, string> ; start: string }) {
-  const frames = React.useMemo(() => framesFrom(photos, urls), [photos, urls]);
-  const [mode, setMode] = React.useState<"slide" | "days">("slide");
-  const [a, setA] = React.useState(0);
-  const [b, setB] = React.useState(-1);
-  const dayOf = (f: Frame) => diffDays(f.date, start) + 1;
+export const POSES: { value: Pose; label: string; emoji: string }[] = [
+  { value: "relaxed", label: "Relaxed", emoji: "🧍" },
+  { value: "flexed", label: "Flexed", emoji: "💪" },
+];
 
-  if (frames.length < 2) {
+/** Progress → Photos: before/after slider (your picks are saved) + day-by-day scrubber. */
+export function TransformationCard({ photos, urls, start }: { photos: Photo[]; urls: Record<string, string>; start: string }) {
+  const { api, me, refresh } = useApp();
+  const toast = useToast();
+  const [prefs, setPrefs] = React.useState<SliderPrefs>(me.settings.slider ?? {});
+  const [mode, setMode] = React.useState<"slide" | "days">("slide");
+  const [picking, setPicking] = React.useState<"before" | "after" | null>(null);
+  const frames = React.useMemo(() => framesFrom(photos, urls, prefs.pose), [photos, urls, prefs.pose]);
+  const dayOf = (date: string) => diffDays(date, start) + 1;
+
+  async function save(next: SliderPrefs) {
+    const prev = prefs;
+    setPrefs(next);
+    try {
+      await api.updateSettings({ slider: next });
+      await refresh();
+    } catch (e) {
+      setPrefs(prev);
+      toast(errorMessage(e), "error");
+    }
+  }
+
+  const days = new Set(photos.map((p) => p.log_date)).size;
+  if (photos.length < 2) {
     return (
       <Card id="transformation" className="p-4">
         <SectionTitle>Transformation</SectionTitle>
-        <p className="text-sm text-muted">Add progress photos on at least two different days to slide between them.</p>
+        <p className="text-sm text-muted">Add at least two progress photos to slide between them.</p>
       </Card>
     );
   }
-  const before = frames[Math.min(a, frames.length - 1)]!;
-  const after = frames[b < 0 ? frames.length - 1 : Math.min(b, frames.length - 1)]!;
+  const pair = resolvePair(photos, prefs);
+  const tagged = photos.some((p) => p.pose);
 
   return (
-    <Card id="transformation" className="p-4">
+    <Card id="transformation" className="scroll-mt-24 p-4">
       <SectionTitle>Transformation</SectionTitle>
       <Segmented
         value={mode}
@@ -241,36 +284,167 @@ export function TransformationCard({ photos, urls, start }: { photos: Photo[]; u
           { value: "days", label: "Day by day" },
         ]}
       />
+
+      <div className="mt-3 flex items-center gap-2">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">Pose</span>
+        {[{ value: null, label: "Any", emoji: "" }, ...POSES].map((o) => (
+          <button
+            key={o.label}
+            onClick={() => save({ pose: o.value, before: null, after: null })}
+            className={cn(
+              "rounded-full border px-3 py-1.5 text-xs font-semibold transition active:scale-95",
+              (prefs.pose ?? null) === o.value ? "border-volt bg-volt/15 text-volt" : "border-line text-muted hover:text-fg",
+            )}
+          >
+            {o.emoji} {o.label}
+          </button>
+        ))}
+      </div>
+      {!tagged && <p className="mt-1.5 text-[11px] text-dim">Tip: tap a photo in the gallery to tag it Relaxed or Flexed.</p>}
+
       <div className="mt-3">
         {mode === "slide" ? (
-          <>
-            <BeforeAfter before={before.url} after={after.url} beforeLabel={`Day ${dayOf(before)}`} afterLabel={`Day ${dayOf(after)}`} />
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {[
-                { label: "Before", value: frames.indexOf(before), set: setA },
-                { label: "After", value: frames.indexOf(after), set: setB },
-              ].map((s) => (
-                <select
-                  key={s.label}
-                  value={s.value}
-                  onChange={(e) => s.set(Number(e.target.value))}
-                  className="h-10 w-full rounded-xl border border-line bg-surface-2 px-3 text-sm"
-                  aria-label={`${s.label} photo`}
-                >
-                  {frames.map((f, n) => (
-                    <option key={f.date} value={n}>
-                      {s.label}: Day {dayOf(f)}
-                    </option>
-                  ))}
-                </select>
-              ))}
-            </div>
-            <p className="mt-2 text-xs text-dim">Drag the line. Starts with your first photo vs. your latest.</p>
-          </>
+          pair && urls[pair.before.storage_path] && urls[pair.after.storage_path] ? (
+            <>
+              <BeforeAfter
+                before={urls[pair.before.storage_path]!}
+                after={urls[pair.after.storage_path]!}
+                beforeLabel={`Day ${dayOf(pair.before.log_date)}`}
+                afterLabel={`Day ${dayOf(pair.after.log_date)}`}
+              />
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {(["before", "after"] as const).map((side) => {
+                  const p = pair[side];
+                  return (
+                    <button
+                      key={side}
+                      onClick={() => setPicking(side)}
+                      className="flex items-center gap-2 rounded-xl border border-line bg-surface-2 p-1.5 text-left transition hover:border-volt/50 active:scale-[0.98]"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={urls[p.storage_path]} alt="" className="size-11 shrink-0 rounded-lg object-cover" />
+                      <span className="min-w-0">
+                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">{side}</span>
+                        <span className="block truncate text-sm font-semibold">
+                          Day {dayOf(p.log_date)}
+                          {side === "after" && !prefs.after ? " · latest" : ""}
+                        </span>
+                        <span className="text-[11px] text-volt">Change</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs text-dim">Drag the line. Your picks are saved and used for the daily pop-up too.</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted">Pick two different photos to compare.</p>
+          )
+        ) : frames.length >= 2 ? (
+          <DayScrubber key={prefs.pose ?? "any"} frames={frames} start={start} />
         ) : (
-          <DayScrubber frames={frames} start={start} />
+          <p className="text-sm text-muted">
+            {days < 2 ? "Add photos on at least two different days to scrub through them." : "Tag photos on at least two days with this pose, or choose Any."}
+          </p>
         )}
       </div>
+
+      <PhotoPicker
+        side={picking}
+        photos={photos}
+        urls={urls}
+        start={start}
+        prefs={prefs}
+        onClose={() => setPicking(null)}
+        onPick={(id) => {
+          if (!picking) return;
+          save({ ...prefs, [picking]: id });
+          setPicking(null);
+        }}
+      />
     </Card>
+  );
+}
+
+function PhotoPicker({
+  side,
+  photos,
+  urls,
+  start,
+  prefs,
+  onClose,
+  onPick,
+}: {
+  side: "before" | "after" | null;
+  photos: Photo[];
+  urls: Record<string, string>;
+  start: string;
+  prefs: SliderPrefs;
+  onClose: () => void;
+  onPick: (id: string | null) => void;
+}) {
+  const [all, setAll] = React.useState(false);
+  if (!side) return null;
+  const pool = all || !prefs.pose ? [...photos].sort(byTime) : posePool(photos, prefs.pose);
+  const current = resolvePair(photos, prefs)?.[side]?.id ?? prefs[side];
+  const groups = new Map<string, Photo[]>();
+  for (const p of pool) groups.set(p.log_date, [...(groups.get(p.log_date) ?? []), p]);
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title={side === "before" ? "Pick your Before" : "Pick your After"} description="Tap the photo you want on this side of the slider.">
+        {side === "after" && (
+          <button
+            onClick={() => onPick(null)}
+            className={cn(
+              "mb-4 flex w-full items-center justify-between rounded-xl border px-4 py-3 text-sm font-semibold",
+              !prefs.after ? "border-volt bg-volt/10 text-volt" : "border-line hover:border-volt/50",
+            )}
+          >
+            <span className="flex items-center gap-2">
+              <RefreshCw className="size-4" /> Always use my latest photo
+            </span>
+            {!prefs.after && <Check className="size-4" />}
+          </button>
+        )}
+        {prefs.pose && (
+          <button onClick={() => setAll((a) => !a)} className="mb-3 text-xs font-semibold text-volt">
+            {all ? `Only ${prefs.pose} photos` : "Show all photos"}
+          </button>
+        )}
+        <div className="space-y-4">
+          {[...groups.entries()].map(([date, list]) => (
+            <div key={date}>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
+                Day {diffDays(date, start) + 1} · {formatDate(date)}
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {list.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => onPick(p.id)}
+                    className={cn(
+                      "relative aspect-[3/4] overflow-hidden rounded-xl bg-surface-2 ring-offset-2 ring-offset-surface",
+                      current === p.id && (side !== "after" || prefs.after) && "ring-2 ring-volt",
+                    )}
+                    aria-label={`Day ${diffDays(date, start) + 1} photo`}
+                  >
+                    {urls[p.storage_path] && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={urls[p.storage_path]} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    )}
+                    {p.pose && (
+                      <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold">
+                        {POSES.find((x) => x.value === p.pose)?.emoji} {p.pose}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

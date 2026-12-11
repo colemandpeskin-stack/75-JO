@@ -33,7 +33,7 @@ import type {
   CrownSpin,
 } from "./types";
 
-const KEY = "lockin-demo-db-v9";
+const KEY = "lockin-demo-db-v10";
 export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
 
 interface RawPost {
@@ -85,7 +85,7 @@ function rng(seed: number) {
   };
 }
 
-function demoPhoto(day: number, hue: number) {
+function demoPhoto(day: number, hue: number, pose: "relaxed" | "flexed" = "relaxed") {
   // the silhouette leans out a little over the challenge so the transformation slider has something to show
   const k = Math.max(0.68, 1 - day * 0.013);
   const v = Math.min(1.25, 1 + day * 0.01);
@@ -95,7 +95,8 @@ function demoPhoto(day: number, hue: number) {
 <circle cx="300" cy="230" r="80" fill="hsl(${hue},10%,32%)"/>
 <path d="M${300 - 150 * k} 760 C${300 - 140 * k} 520 ${300 - 110 * v} 360 300 360 C${300 + 110 * v} 360 ${300 + 140 * k} 520 ${300 + 150 * k} 760 Z" fill="hsl(${hue},10%,30%)"/>
 <text x="40" y="70" font-family="Arial Black,Arial" font-weight="900" font-size="44" fill="#2CF58B">DAY ${day}</text>
-<text x="40" y="110" font-family="Arial" font-size="22" fill="#9a9a9a">DEMO PHOTO</text></svg>`;
+${pose === "flexed" ? `<path d="M${300 - 120 * v} 400 L${300 - 230 * v} 330 L${300 - 210 * v} 220" stroke="hsl(${hue},10%,30%)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M${300 + 120 * v} 400 L${300 + 230 * v} 330 L${300 + 210 * v} 220" stroke="hsl(${hue},10%,30%)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round" fill="none"/>` : ""}
+<text x="40" y="110" font-family="Arial" font-size="22" fill="#9a9a9a">DEMO PHOTO · ${pose.toUpperCase()}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
@@ -337,7 +338,14 @@ function seed(): DemoDB {
         const pid = uid();
         const path = `${DEMO_USER_ID}/${date}-${pid}.svg`;
         db.media[path] = demoPhoto(i + 1, 140 + i * 3);
-        db.photos.push({ id: pid, user_id: DEMO_USER_ID, log_date: date, storage_path: path, shared: false, created_at: new Date().toISOString() });
+        db.photos.push({ id: pid, user_id: DEMO_USER_ID, log_date: date, storage_path: path, shared: false, pose: "relaxed", created_at: new Date(Date.now() - 3600000).toISOString() });
+        if (i % 4 === 0) {
+          // some days also get a flexing shot, so the pose picker has something to sort
+          const fid = uid();
+          const fpath = `${DEMO_USER_ID}/${date}-${fid}.svg`;
+          db.media[fpath] = demoPhoto(i + 1, 140 + i * 3, "flexed");
+          db.photos.push({ id: fid, user_id: DEMO_USER_ID, log_date: date, storage_path: fpath, shared: false, pose: "flexed", created_at: new Date().toISOString() });
+        }
       }
     }
     recompute(db, date);
@@ -646,6 +654,7 @@ export function createDemoApi(): Api {
         recompute(d, photo.log_date);
       }),
     setPhotoShared: (id, shared) => mutate((d) => void Object.assign(d.photos.find((p) => p.id === id) ?? {}, { shared })),
+    setPhotoPose: (id, pose) => mutate((d) => void Object.assign(d.photos.find((p) => p.id === id) ?? {}, { pose })),
     photoUrls: async (paths) => Object.fromEntries(paths.filter((p) => db.media[p]).map((p) => [p, db.media[p]!])),
     async uploadMedia(file) {
       const dataUrl = await blobToDataUrl(await compressImage(file, 900, 0.7));

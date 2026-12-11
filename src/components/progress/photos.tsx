@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Empty, Spinner } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
 import { diffDays, formatDate } from "@/lib/dates";
-import type { Photo } from "@/lib/api/types";
+import type { Photo, Pose } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
-import { TransformationCard } from "./transformation";
+import { POSES, TransformationCard } from "./transformation";
 
 export function PhotoGallery({ start }: { start: string }) {
   const { api, me } = useApp();
@@ -43,7 +43,7 @@ export function PhotoGallery({ start }: { start: string }) {
 
   return (
     <div className="space-y-4">
-      <TransformationCard photos={photos} urls={urls} start={start} />
+      <TransformationCard key={JSON.stringify(me.settings.slider ?? {})} photos={photos} urls={urls} start={start} />
 
       <div>
         <SectionTitle>Gallery</SectionTitle>
@@ -60,6 +60,9 @@ export function PhotoGallery({ start }: { start: string }) {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={urls[p.storage_path]} alt={`Progress photo ${formatDate(p.log_date)}`} className="h-full w-full object-cover" loading="lazy" />
                     )}
+                    {p.pose && (
+                      <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/70 px-1.5 py-0.5 text-[11px]">{POSES.find((x) => x.value === p.pose)?.emoji}</span>
+                    )}
                     <span className={cn("absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full", p.shared ? "bg-volt text-black" : "bg-black/70 text-fg")}>
                       {p.shared ? <Globe className="size-3" /> : <Lock className="size-3" />}
                     </span>
@@ -70,17 +73,42 @@ export function PhotoGallery({ start }: { start: string }) {
           ))}
         </div>
       </div>
-      <PhotoDialog photo={open} url={open ? urls[open.storage_path] : undefined} onClose={() => setOpen(null)} onChanged={load} canShare={!!me.group} day={open ? dayOf(open) : 0} />
+      <PhotoDialog key={open?.id ?? "none"} photo={open} url={open ? urls[open.storage_path] : undefined} onClose={() => setOpen(null)} onChanged={load} canShare={!!me.group} day={open ? dayOf(open) : 0} />
     </div>
   );
 }
 
 function PhotoDialog({ photo, url, onClose, onChanged, canShare, day }: { photo: Photo | null; url?: string; onClose: () => void; onChanged: () => void; canShare: boolean; day: number }) {
-  const { api, me } = useApp();
+  const { api, me, refresh } = useApp();
   const toast = useToast();
   const [caption, setCaption] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [pose, setPose] = React.useState<Pose | null | undefined>(undefined);
   if (!photo) return null;
+  const currentPose = pose === undefined ? (photo.pose ?? null) : pose;
+  const slider = me.settings.slider ?? {};
+
+  async function tag(next: Pose | null) {
+    const prev = currentPose;
+    setPose(next);
+    try {
+      await api.setPhotoPose(photo!.id, next);
+      onChanged();
+    } catch (e) {
+      setPose(prev);
+      toast(errorMessage(e), "error");
+    }
+  }
+
+  async function pickFor(side: "before" | "after") {
+    try {
+      await api.updateSettings({ slider: { ...slider, [side]: photo!.id } });
+      await refresh();
+      toast(side === "before" ? "Set as your Before photo" : "Set as your After photo");
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    }
+  }
 
   async function run(fn: () => Promise<void>, msg: string) {
     setBusy(true);
@@ -104,6 +132,29 @@ function PhotoDialog({ photo, url, onClose, onChanged, canShare, day }: { photo:
           <img src={url} alt="Progress photo" className="max-h-[50dvh] w-full rounded-2xl object-contain" />
         )}
         <div className="mt-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">Pose</span>
+            {POSES.map((o) => (
+              <button
+                key={o.value}
+                onClick={() => tag(currentPose === o.value ? null : o.value)}
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-semibold transition active:scale-95",
+                  currentPose === o.value ? "border-volt bg-volt/15 text-volt" : "border-line text-muted hover:text-fg",
+                )}
+              >
+                {o.emoji} {o.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" size="sm" onClick={() => pickFor("before")} disabled={slider.before === photo.id}>
+              {slider.before === photo.id ? "✓ Before photo" : "Use as Before"}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => pickFor("after")} disabled={slider.after === photo.id}>
+              {slider.after === photo.id ? "✓ After photo" : "Use as After"}
+            </Button>
+          </div>
           {!photo.shared && canShare && (
             <>
               <Input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={300} placeholder="Caption (optional)" />

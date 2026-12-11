@@ -127,6 +127,21 @@ export function MeView() {
         </Button>
       </Card>
 
+      <Link href="/progress?tab=photos#transformation" className="block">
+        <Card className="flex items-center gap-4 transition hover:border-volt/50">
+          <Camera className="size-6 shrink-0 text-volt" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Transformation slider</p>
+            <p className="text-sm text-muted">
+              {me.settings.slider?.before || me.settings.slider?.after || me.settings.slider?.pose
+                ? "Your Before / After picks are saved. Tap to change them."
+                : "Choose which photos (relaxed or flexed) go on each side of the slider."}
+            </p>
+          </div>
+          <span className="text-dim">›</span>
+        </Card>
+      </Link>
+
       <Card className="space-y-4">
         <SectionTitle>Challenge & private details</SectionTitle>
         <Field label="My start date" hint={started ? `Locked — your 75 is underway. Ends ${formatDate(endDate(start))}.` : `Ends ${formatDate(endDate(start))}`}>

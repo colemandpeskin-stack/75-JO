@@ -5,7 +5,7 @@ import { Flame } from "lucide-react";
 import { useApp } from "./app-provider";
 import { CHALLENGE_DAYS } from "@/lib/challenge";
 import { diffDays, formatDate } from "@/lib/dates";
-import { BeforeAfter, framesFrom, type Frame } from "@/components/progress/transformation";
+import { BeforeAfter, resolvePair, type Frame } from "@/components/progress/transformation";
 
 const SEEN_KEY = "lockin-quote-day";
 
@@ -73,8 +73,12 @@ export function DailyQuote() {
     (async () => {
       const photos = await api.listPhotos();
       if (photos.length < 2) return;
-      const frames = framesFrom(photos, await api.photoUrls(photos.map((p) => p.storage_path)));
-      if (frames.length >= 2) setGlow({ first: frames[0]!, last: frames[frames.length - 1]! });
+      const pair = resolvePair(photos, me.settings.slider);
+      if (!pair) return;
+      const urls = await api.photoUrls([pair.before.storage_path, pair.after.storage_path]);
+      const first = urls[pair.before.storage_path];
+      const last = urls[pair.after.storage_path];
+      if (first && last) setGlow({ first: { date: pair.before.log_date, url: first }, last: { date: pair.after.log_date, url: last } });
     })().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today]);

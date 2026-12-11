@@ -354,6 +354,9 @@ export function createSupabaseApi(): Api {
     async setPhotoShared(id, shared) {
       must(await sb.from("photos").update({ shared }).eq("id", id));
     },
+    async setPhotoPose(id, pose) {
+      must(await sb.from("photos").update({ pose }).eq("id", id));
+    },
     photoUrls(paths) {
       return signedUrls(sb, "progress-photos", paths, cache);
     },
