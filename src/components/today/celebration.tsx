@@ -11,11 +11,10 @@ const MILESTONES: Record<number, string> = {
   7: "One week in. Most people never make it here.",
   10: "Double digits.",
   25: "A quarter of the way. This is a habit now.",
-  40: "Halfway there. Don't look back.",
+  38: "Halfway there. Don't look back.",
   50: "Fifty days. You're not the same person.",
   60: "Sixty. The finish line can see you.",
-  75: "Seventy-five days. Generational.",
-  80: "80 days. No days off. You did it.",
+  75: "75 days. No days off. You did it.",
 };
 
 /**

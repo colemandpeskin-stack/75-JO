@@ -88,7 +88,7 @@ export async function renderRecap(d: RecapData): Promise<Blob> {
   const heroW = ctx.measureText(String(d.daysCompleted)).width;
   ctx.font = F(800, 110, true);
   ctx.fillStyle = "#5c5c5c";
-  ctx.fillText(`/${d.finished ? 80 : d.elapsed}`, pad + heroW + 10, 730);
+  ctx.fillText(`/${d.finished ? 75 : d.elapsed}`, pad + heroW + 10, 730);
   ctx.font = F(700, 34, false, sans);
   ctx.fillStyle = "#f5f5f4";
   ctx.fillText("DAYS LOCKED IN", pad, 790);
@@ -168,7 +168,7 @@ export async function renderRecap(d: RecapData): Promise<Blob> {
 
   ctx.fillStyle = "#5c5c5c";
   ctx.font = F(600, 28, false, sans);
-  ctx.fillText(d.squad ? `with ${d.squad}` : "80 days. No days off.", pad, H - 90);
+  ctx.fillText(d.squad ? `with ${d.squad}` : "75 days. No days off.", pad, H - 90);
   ctx.textAlign = "right";
   ctx.fillStyle = "#2cf58b";
   ctx.fillText("#75JO", W - pad, H - 90);

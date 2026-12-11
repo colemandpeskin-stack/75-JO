@@ -129,7 +129,7 @@ export function MeView() {
 
       <Card className="space-y-4">
         <SectionTitle>Challenge & private details</SectionTitle>
-        <Field label="My start date" hint={started ? `Locked — your 80 is underway. Ends ${formatDate(endDate(start))}.` : `Ends ${formatDate(endDate(start))}`}>
+        <Field label="My start date" hint={started ? `Locked — your 75 is underway. Ends ${formatDate(endDate(start))}.` : `Ends ${formatDate(endDate(start))}`}>
           <Input type="date" value={start} disabled={started} min={today} onChange={(e) => setStart(e.target.value)} />
         </Field>
         <Field label="Birthdate" hint="Private. Only used for rush pass eligibility (21+).">

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Rules" };
 
 export default function RulesPage() {
   return (
-    <PublicPage eyebrow="80 days · no days off" title="The rules">
+    <PublicPage eyebrow="75 days · no days off" title="The rules">
       <h2 className="mb-3 font-display text-2xl font-bold">Core standard</h2>
       <p className="mb-4 text-sm text-muted">All ten, every day, for a day to count toward your streak.</p>
       <ol className="space-y-2">

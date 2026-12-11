@@ -19,7 +19,7 @@ async function shareChirpLink(groupName: string, code: string, toast: ReturnType
   const url = chirpUrl(code);
   const data = {
     title: `Chirp ${groupName}`,
-    text: `We're doing 75 JO — 80 days, no days off. Think we'll fold? Chirp us here 👇`,
+    text: `We're doing 75 JO — 75 days, no days off. Think we'll fold? Chirp us here 👇`,
     url,
   };
   if (navigator.share) {

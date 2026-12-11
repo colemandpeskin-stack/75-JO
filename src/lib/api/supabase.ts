@@ -12,6 +12,7 @@ import type { Crown, CrownSpin,
   Comment,
   DailyLog,
   DayStat,
+  FoodScan,
   Group,
   Journal,
   Member,
@@ -311,12 +312,32 @@ export function createSupabaseApi(): Api {
     async getNutrition(date) {
       const id = await me();
       return must<NutritionEntry[]>(
-        await sb.from("nutrition_logs").select("id, log_date, label, protein_g, created_at").eq("user_id", id).eq("log_date", date).order("created_at"),
+        await sb.from("nutrition_logs").select("*").eq("user_id", id).eq("log_date", date).order("created_at"),
       );
     },
-    async addNutrition(date, label, protein) {
+    async addNutrition(date, label, protein, macros) {
       const id = await me();
-      must(await sb.from("nutrition_logs").insert({ user_id: id, log_date: date, label, protein_g: protein }));
+      const base = { user_id: id, log_date: date, label, protein_g: protein };
+      const extra = macros ? { calories: macros.calories ?? null, carbs_g: macros.carbs_g ?? null, fat_g: macros.fat_g ?? null } : {};
+      const res = await sb.from("nutrition_logs").insert({ ...base, ...extra });
+      // Database not updated yet: still log the protein, just without the extra macros.
+      if (res.error && macros && protein > 0 && /schema cache|column .* does not exist/i.test(res.error.message)) {
+        must(await sb.from("nutrition_logs").insert(base));
+        return;
+      }
+      if (res.error && /nutrition_logs_protein_g_check/.test(res.error.message))
+        throw new Error("The database needs its latest update (run the newest SQL in Supabase) to log foods with 0 g protein.");
+      must(res);
+    },
+    async scanFood(image, mediaType, note) {
+      const res = await fetch("/api/food-scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image, media_type: mediaType, note }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error ?? "The scan failed. Try again.");
+      return body as FoodScan;
     },
     async deleteNutrition(id) {
       must(await sb.from("nutrition_logs").delete().eq("id", id));

@@ -48,7 +48,7 @@ export function ProgressView() {
     <div className="space-y-4 stagger">
       <header className="flex items-end justify-between">
         <div>
-          <Eyebrow>Your 80</Eyebrow>
+          <Eyebrow>Your 75</Eyebrow>
           <h1 className="font-display text-5xl font-black italic">Progress</h1>
         </div>
         <Link href="/recap" className="flex items-center gap-1.5 rounded-full border border-line px-3 py-2 text-xs font-semibold uppercase tracking-wider hover:border-volt/50">

@@ -4,7 +4,7 @@ import { DemoButton, SessionRedirect } from "@/components/app/landing-actions";
 import { CORE_RULES } from "@/lib/challenge";
 
 const STATS = [
-  { n: "80", l: "Days" },
+  { n: "75", l: "Days" },
   { n: "2×45", l: "Workouts" },
   { n: "1 gal", l: "Water" },
   { n: "10", l: "Pages" },
@@ -44,7 +44,7 @@ export default function Landing() {
         <section className="pb-16 pt-10 sm:pt-20">
           <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-volt animate-rise">The Generational Lock-In</p>
           <h1 className="mt-4 font-display text-[19vw] font-black italic leading-[0.82] tracking-tight sm:text-[150px] animate-rise">
-            80 days.
+            75 days.
             <br />
             <span className="text-volt">No days off.</span>
           </h1>
@@ -53,7 +53,7 @@ export default function Landing() {
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link href="/signup" className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-volt px-8 font-bold text-black transition active:scale-95">
-              Start your 80 <ArrowRight className="size-5" />
+              Start your 75 <ArrowRight className="size-5" />
             </Link>
             <DemoButton />
           </div>

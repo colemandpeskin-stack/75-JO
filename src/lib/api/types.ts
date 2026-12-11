@@ -240,7 +240,29 @@ export interface NutritionEntry {
   log_date: string;
   label: string;
   protein_g: number;
+  calories?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
   created_at: string;
+}
+
+/** Extra macros stored alongside protein (from a food scan or typed in). */
+export interface Macros {
+  calories?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+}
+
+/** The AI's best guess for a food photo. */
+export interface FoodScan {
+  label: string;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  confidence: "low" | "medium" | "high";
+  notes: string;
+  items: { name: string; portion: string; calories: number; protein_g: number; carbs_g: number; fat_g: number }[];
 }
 
 export interface Photo {
@@ -406,7 +428,9 @@ export interface Api {
   addWorkout(input: WorkoutInput): Promise<Workout>;
   deleteWorkout(id: string): Promise<void>;
   getNutrition(date: string): Promise<NutritionEntry[]>;
-  addNutrition(date: string, label: string, protein: number): Promise<void>;
+  addNutrition(date: string, label: string, protein: number, macros?: Macros): Promise<void>;
+  /** Send a food photo (base64, no data: prefix) for an AI macro estimate. */
+  scanFood(image: string, mediaType: string, note?: string): Promise<FoodScan>;
   deleteNutrition(id: string): Promise<void>;
   getJournal(date: string): Promise<Journal | null>;
   saveJournal(entry: Journal): Promise<void>;

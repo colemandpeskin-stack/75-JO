@@ -94,7 +94,7 @@ export function ChirpView({ code }: { code: string }) {
           </p>
           <h1 className="mt-2 font-display text-5xl font-black italic leading-none">{group.name}</h1>
           <p className="mt-3 text-muted">
-            They&apos;re trying to go 80 days straight: two workouts a day, clean eating, a gallon of water, no excuses. You&apos;re not in it. Your job is to make
+            They&apos;re trying to go 75 days straight: two workouts a day, clean eating, a gallon of water, no excuses. You&apos;re not in it. Your job is to make
             sure they don&apos;t quit. Roast accordingly.
           </p>
 

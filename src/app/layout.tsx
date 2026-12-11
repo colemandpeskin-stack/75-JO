@@ -16,7 +16,7 @@ const display = Barlow_Condensed({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: { default: "75 JO — The Generational Lock-In", template: "%s · 75 JO" },
-  description: "An 80-day social fitness challenge for you and your friends. Two workouts, clean eating, reading, water, and accountability — together.",
+  description: "A 75-day social fitness challenge for you and your friends. Two workouts, clean eating, reading, water, and accountability — together.",
   applicationName: "75 JO",
   appleWebApp: { capable: true, title: "75 JO", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "75 JO — The Generational Lock-In",
-    description: "80 days. Two workouts. Zero excuses. Lock in with your friends.",
+    description: "75 days. Two workouts. Zero excuses. Lock in with your friends.",
     images: ["/icons/og.png"],
   },
 };

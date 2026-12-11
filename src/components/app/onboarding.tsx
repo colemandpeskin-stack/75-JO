@@ -239,7 +239,7 @@ export function Onboarding() {
                     <Field label="Squad name">
                       <Input value={groupName} onChange={(e) => setGroupName(e.target.value)} maxLength={40} placeholder="Dorm 4B Lock-In" />
                     </Field>
-                    <Field label="Challenge start date" hint={`Day 80 lands on ${formatLong(endDate(groupStart))}. You'll set rush dates and extra goals in squad settings.`}>
+                    <Field label="Challenge start date" hint={`Day 75 lands on ${formatLong(endDate(groupStart))}. You'll set rush dates and extra goals in squad settings.`}>
                       <Input type="date" value={groupStart} min={addDays(today, -7)} onChange={(e) => setGroupStart(e.target.value)} />
                     </Field>
                   </div>
@@ -279,7 +279,7 @@ export function Onboarding() {
           <>
             <Heading title="Your challenge" body="Optional details stay private — never on leaderboards." />
             <div className="space-y-4">
-              <Field label="Your start date" hint={`Your 80 days: ${formatDate(myStart)} → ${formatDate(endDate(myStart))}. Usually the same as your squad.`}>
+              <Field label="Your start date" hint={`Your 75 days: ${formatDate(myStart)} → ${formatDate(endDate(myStart))}. Usually the same as your squad.`}>
                 <Input type="date" value={myStart} min={addDays(today, -7)} onChange={(e) => setMyStart(e.target.value)} />
               </Field>
               <Field label="Birthdate (optional)" hint="Only used to check rush pass eligibility (21+). Never shown to anyone.">

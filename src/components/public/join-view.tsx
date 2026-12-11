@@ -70,7 +70,7 @@ export function JoinView({ code }: { code: string }) {
             <p className="mt-3 flex items-center justify-center gap-1.5 text-sm text-muted">
               <Users className="size-4" /> {group.member_count} {group.member_count === 1 ? "member" : "members"} · starts {formatDate(group.start_date, { month: "long", day: "numeric" })}
             </p>
-            <p className="mt-6 text-muted">80 days. Two workouts a day. Clean eating, real reading, and a squad that won&apos;t let you quit.</p>
+            <p className="mt-6 text-muted">75 days. Two workouts a day. Clean eating, real reading, and a squad that won&apos;t let you quit.</p>
             {error && <p className="mt-4 text-sm text-danger">{error}</p>}
             <div className="mt-8 space-y-3">
               {signedIn ? (

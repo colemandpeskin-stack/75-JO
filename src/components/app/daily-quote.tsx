@@ -15,7 +15,7 @@ export const QUOTES = [
   "You don't have to feel like it. You just have to do it.",
   "Motivation gets you started. Habits keep you going.",
   "The version of you that finishes this is built today.",
-  "Small reps, every day, for 80 days. That's the whole secret.",
+  "Small reps, every day, for 75 days. That's the whole secret.",
   "Hard choices, easy life. Easy choices, hard life.",
   "Your squad is watching. Give them something to chase.",
   "Comfort is the enemy of progress.",
@@ -39,7 +39,7 @@ export const QUOTES = [
   "Outwork your doubts.",
   "Consistency beats intensity. Today, bring both.",
   "If it doesn't challenge you, it won't change you.",
-  "They'll call it luck. You'll know it was 80 days of this.",
+  "They'll call it luck. You'll know it was 75 days of this.",
   "You're one workout away from a better mood.",
   "Drink the water. Read the pages. Make the bed. Be dangerous.",
   "Champions are made on the days nobody's watching.",
@@ -69,7 +69,7 @@ export function DailyQuote() {
     phase === "upcoming" && start
       ? `${diffDays(start, today)} day${diffDays(start, today) === 1 ? "" : "s"} until lock-in`
       : phase === "finished"
-        ? "80 days done"
+        ? "75 days done"
         : `Day ${day} of ${CHALLENGE_DAYS}`;
 
   return (

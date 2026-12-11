@@ -3,7 +3,7 @@ import { ChirpView } from "@/components/chirps/chirp-view";
 
 export const metadata: Metadata = {
   title: "Chirp the squad",
-  description: "They're doing 80 days, no days off. Make sure they don't quit.",
+  description: "They're doing 75 days, no days off. Make sure they don't quit.",
 };
 
 export default async function ChirpPage({ params }: { params: Promise<{ code: string }> }) {

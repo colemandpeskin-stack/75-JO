@@ -82,7 +82,7 @@ function DayView({ date, start }: { date: string; start: string }) {
       {phase === "finished" && (
         <Link href="/recap" className="flex items-center justify-between rounded-2xl border border-volt/40 bg-volt/10 px-4 py-3 text-sm font-semibold text-volt">
           <span className="flex items-center gap-2">
-            <Trophy className="size-4" /> 80 days complete — see your recap
+            <Trophy className="size-4" /> 75 days complete — see your recap
           </span>
           <span>→</span>
         </Link>
@@ -93,7 +93,7 @@ function DayView({ date, start }: { date: string; start: string }) {
           <Eyebrow>{formatLong(date)}</Eyebrow>
           <h1 className="mt-1 font-display text-[64px] font-black italic leading-[0.85] tabular">
             Day {n}
-            <span className="text-2xl text-dim not-italic">/80</span>
+            <span className="text-2xl text-dim not-italic">/75</span>
           </h1>
           <p className="mt-3 max-w-md text-sm text-muted">{dailyMessage(date, n)}</p>
         </div>
@@ -217,7 +217,7 @@ function Upcoming({ start }: { start: string }) {
         <CalendarClock className="size-8 text-volt" />
         <div>
           <p className="font-semibold">Day 1 is {formatLong(start)}</p>
-          <p className="text-sm text-muted">Day 80 lands on {formatDate(endDate(start), { month: "long", day: "numeric" })}.</p>
+          <p className="text-sm text-muted">Day 75 lands on {formatDate(endDate(start), { month: "long", day: "numeric" })}.</p>
         </div>
       </Card>
       <Card>
@@ -263,7 +263,7 @@ function NoChallenge() {
     <div className="grid min-h-[60dvh] place-items-center text-center">
       <div>
         <h1 className="font-display text-4xl font-black italic">No active challenge</h1>
-        <p className="mt-2 text-muted">Join or create a squad to start your 80 days.</p>
+        <p className="mt-2 text-muted">Join or create a squad to start your 75 days.</p>
         <Button asChild className="mt-6">
           <Link href="/squad">Find a squad</Link>
         </Button>

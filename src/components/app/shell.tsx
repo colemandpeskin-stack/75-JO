@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{me.group?.name ?? "No squad"}</p>
           <p className="mt-1 flex items-center gap-1.5 font-display text-2xl font-bold">
             <Flame className="size-5 text-flame" />
-            {phase === "upcoming" ? "Starts soon" : phase === "finished" ? "Complete" : `Day ${day}/80`}
+            {phase === "upcoming" ? "Starts soon" : phase === "finished" ? "Complete" : `Day ${day}/75`}
           </p>
         </div>
       </aside>

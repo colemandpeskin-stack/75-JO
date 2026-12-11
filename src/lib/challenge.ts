@@ -1,7 +1,7 @@
 import { addDays, diffDays } from "./dates";
 import type { DailyLog, DayStat, Group, LifestyleKey, Settings, Task, Workout, WorkoutType } from "./api/types";
 
-export const CHALLENGE_DAYS = 80;
+export const CHALLENGE_DAYS = 75;
 export const RUSH_PASSES = 5;
 export const MIN_WORKOUT = 45;
 export const STUDY_TARGET = 60;
@@ -193,7 +193,7 @@ export function challengePhase(start: string, today: string): Phase {
   return "active";
 }
 
-/** 1..80 while active; 0 before start; 80 after. */
+/** 1..75 while active; 0 before start; 75 after. */
 export function dayNumber(start: string, today: string) {
   const n = diffDays(today, start) + 1;
   return Math.max(0, Math.min(CHALLENGE_DAYS, n));
@@ -342,7 +342,7 @@ export function dailyMessage(date: string, day: number) {
   if (day === 1) return "Day one. The hardest part is starting — and you just did.";
   if (day === 40) return "Halfway. Everything you've built is real. Keep stacking.";
   if (day === 75) return "Day 75 — where most challenges end. Yours keeps going.";
-  if (day === 80) return "Final day. Finish like you started: locked in.";
+  if (day === CHALLENGE_DAYS) return "Final day. Finish like you started: locked in.";
   let h = 0;
   for (const c of date) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return MESSAGES[h % MESSAGES.length]!;

@@ -17,11 +17,12 @@ A mobile-first social fitness challenge for college students and friend groups. 
 | **Feed** | Voluntary posts (workouts with exercises, day complete, PRs, meals, milestones, hype) with images, five reactions, comments, and notifications. Nothing is auto-posted. |
 | **Badges & crown** | 24 badges in bronze, silver, gold and legendary (streaks, perfect days, crowns, training, reading, grit, Squad MVP) with a full-screen unlock moment and one-tap "flex" to the feed. The **daily crown** goes to whoever finishes the 45-min lift, 45-min cardio and 1 hour of work earliest on their own local clock (it shows "leading" until nobody in a later timezone can beat it, then locks). |
 | **Weekly crown wheel** | On challenge day 7, 14, 21… whoever won the most crowns in the days before (ties all spin) spins a wheel of extra work (+5–15 min lift/cardio, pages, water, study, protein) and hands it to someone else. It's added to that person's next day and enforced by the scoring. |
+| **Food scan** | **Protein → Scan food with AI**: snap or pick a photo of a meal and Claude estimates protein, calories, carbs and fat per item. Edit the numbers, then add it. Protein counts toward the daily target; calories, carbs and fat show as daily totals. Needs `ANTHROPIC_API_KEY` in Vercel (server only). Demo mode returns a sample estimate. |
 | **JO counter** | A daily tally under the journal. It doesn't affect the score, and the squad sees everyone's today and challenge totals. |
 | **Coach** | Split builder: pick lifting days, goal, experience, equipment, session length and focus areas, and it builds a 7-day lifting rotation. Edit it, or type in your own. **Today** shows the planned session with suggested weights (progressive overload from your logged lifts) and a one-tap **Start this workout** that pre-fills the logger. Coach notes flag PRs, stalls and overdue muscle groups, with weekly sets per muscle. **Lifts** shows every exercise's history with an estimated-max trend. Rule-based, so it works offline and costs nothing. |
 | **Chirps** | Friends who *aren't* doing the challenge get a public chirp link (`/chirp/CODE`). No account needed: they roast the whole squad or one person, and it shows in **Feed → Chirps**, with a notification for whoever got chirped. The link can't be used to join. It's rate-limited, admins can delete any chirp or turn chirps off and reset the link, and members can delete chirps aimed at them. |
 | **Progress photos** | Private by default. Share an individual photo with your squad: it shows in the feed and in the **Squad progress** gallery. **Send to friends** opens the phone's share sheet (iMessage, Instagram…). Only your own photos can leave the squad. Starting vs latest side-by-side comparison and a chronological gallery. |
-| **Progress** | Interactive 80-day calendar (complete / partial / missed / today / upcoming / rush / health-excused). Tap a day to review or edit it. Charts for consistency, weight, workouts, protein, sleep and reading. |
+| **Progress** | Interactive 75-day calendar (complete / partial / missed / today / upcoming / rush / health-excused). Tap a day to review or edit it. Charts for consistency, weight, workouts, protein, sleep and reading. |
 | **Rush passes** | 5 per person, designated rush dates only, 21+ only, confirmation modal with responsible-use messaging. Every other standard still applies. Enforced in the database. |
 | **Recap** | Personalized stats and habit consistency, plus a generated 1080×1920 share graphic (optional before/after photos). |
 | **Notifications** | Morning, workout, reading, unfinished-tasks and journal reminders, plus friend milestones. Local notifications while the app is open, and Web Push when it's closed. Includes iOS setup instructions. |
@@ -35,7 +36,7 @@ A mobile-first social fitness challenge for college students and friend groups. 
 - **Leaderboard stats** come from a `security definer` RPC that returns only aggregate, non-sensitive columns.
 - **Server-side validation** in Postgres triggers:
   - Day completion is computed by the database, so clients can't fake it.
-  - No logging future days or days outside your 80.
+  - No logging future days or days outside your 75.
   - A workout's start time must fall on the logged day.
   - Exercise entries are validated.
   - Rush passes go through an RPC that checks dates, age and the 5-pass limit.
@@ -66,7 +67,7 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck`
 ## Supabase setup (exact steps)
 
 1. **Create a project** at <https://supabase.com/dashboard> (free plan). Pick a region near your users and save the database password.
-2. **Run the schema.** Dashboard → **SQL Editor** → **New query**. Paste the whole of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and click **Run**. Then do the same with [`0002_chirps.sql`](supabase/migrations/0002_chirps.sql) , [`0003_rules_proofs_coach.sql`](supabase/migrations/0003_rules_proofs_coach.sql) and [`0004_lift_cardio_study.sql`](supabase/migrations/0004_lift_cardio_study.sql), then [`0009_crowns_weekly_wheel.sql`](supabase/migrations/0009_crowns_weekly_wheel.sql) (it replaces 0005–0007, skip those). This creates:
+2. **Run the schema.** Dashboard → **SQL Editor** → **New query**. Paste the whole of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and click **Run**. Then do the same with [`0002_chirps.sql`](supabase/migrations/0002_chirps.sql) , [`0003_rules_proofs_coach.sql`](supabase/migrations/0003_rules_proofs_coach.sql) and [`0004_lift_cardio_study.sql`](supabase/migrations/0004_lift_cardio_study.sql), then [`0009_crowns_weekly_wheel.sql`](supabase/migrations/0009_crowns_weekly_wheel.sql) (it replaces 0005–0007, skip those), then [`0010_75_days_food_macros.sql`](supabase/migrations/0010_75_days_food_macros.sql). This creates:
    - all tables, triggers, RPCs and RLS policies;
    - the storage buckets `avatars` (public), `progress-photos` (private) and `feed-media` (private), with their policies.
 
@@ -79,6 +80,7 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck`
    - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon` / publishable key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role` / secret key → `SUPABASE_SERVICE_ROLE_KEY` (server only)
+   - Optional, for food scanning: an Anthropic API key from [console.anthropic.com](https://console.anthropic.com) → `ANTHROPIC_API_KEY` (server only)
 6. Restart `npm run dev`. The app is now live: sign up, onboard, create a squad.
 
 ### Optional: push reminders when the app is closed

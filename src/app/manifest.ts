@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "75 JO — The Generational Lock-In",
     short_name: "75 JO",
-    description: "The 80-day social fitness challenge for you and your friends.",
+    description: "The 75-day social fitness challenge for you and your friends.",
     start_url: "/today",
     scope: "/",
     display: "standalone",

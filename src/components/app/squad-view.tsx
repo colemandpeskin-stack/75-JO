@@ -225,7 +225,7 @@ export function InviteCard() {
   const url = typeof window !== "undefined" ? `${window.location.origin}/join/${me.group.invite_code}` : "";
 
   async function share() {
-    const data = { title: `Join ${me.group!.name} on 75 JO`, text: `80 days. No days off. Lock in with us — code ${me.group!.invite_code}`, url };
+    const data = { title: `Join ${me.group!.name} on 75 JO`, text: `75 days. No days off. Lock in with us — code ${me.group!.invite_code}`, url };
     if (navigator.share) {
       try {
         await navigator.share(data);

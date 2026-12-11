@@ -33,7 +33,7 @@ import type {
   CrownSpin,
 } from "./types";
 
-const KEY = "lockin-demo-db-v7";
+const KEY = "lockin-demo-db-v8";
 export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
 
 interface RawPost {
@@ -248,7 +248,7 @@ function seed(): DemoDB {
     seededOn: today,
     profiles,
     settings,
-    challenges: [{ id: uid(), user_id: DEMO_USER_ID, group_id: group.id, start_date: start, end_date: addDays(start, 79) }, ...FRIENDS.map((f) => ({ id: uid(), user_id: f.id, group_id: group.id, start_date: start, end_date: addDays(start, 79) }))],
+    challenges: [{ id: uid(), user_id: DEMO_USER_ID, group_id: group.id, start_date: start, end_date: addDays(start, 74) }, ...FRIENDS.map((f) => ({ id: uid(), user_id: f.id, group_id: group.id, start_date: start, end_date: addDays(start, 74) }))],
     group,
     members: [
       { user_id: DEMO_USER_ID, role: "admin", joined_at: group.created_at },
@@ -474,7 +474,7 @@ export function createDemoApi(): Api {
   const assertDate = (date: string) => {
     const c = myChallenge();
     if (!c) throw new Error("Join a challenge before logging");
-    if (date < c.start_date || date > c.end_date) throw new Error(`Date ${date} is outside your 80-day challenge`);
+    if (date < c.start_date || date > c.end_date) throw new Error(`Date ${date} is outside your 75-day challenge`);
     if (date > today()) throw new Error("You cannot log future days");
   };
   const profile = (id: string) => db.profiles.find((p) => p.id === id)!;
@@ -505,7 +505,7 @@ export function createDemoApi(): Api {
     updateChallengeStart: (date) =>
       mutate((d) => {
         const c = d.challenges.find((x) => x.user_id === DEMO_USER_ID);
-        if (c) Object.assign(c, { start_date: date, end_date: addDays(date, 79) });
+        if (c) Object.assign(c, { start_date: date, end_date: addDays(date, 74) });
       }),
     async uploadAvatar(file) {
       return blobToDataUrl(await compressImage(file, 256, 0.8));
@@ -601,13 +601,40 @@ export function createDemoApi(): Api {
         if (w) recompute(d, w.log_date);
       }),
     getNutrition: (date) => read((d) => d.nutrition.filter((n) => n.log_date === date)),
-    addNutrition: (date, label, protein) =>
+    addNutrition: (date, label, protein, macros) =>
       mutate((d) => {
         assertDate(date);
-        if (protein < 1 || protein > 300) throw new Error("Protein must be between 1 and 300 g");
-        d.nutrition.push({ id: uid(), log_date: date, label, protein_g: protein, created_at: new Date().toISOString() });
+        if (protein < 0 || protein > 300) throw new Error("Protein must be between 0 and 300 g");
+        d.nutrition.push({
+          id: uid(),
+          log_date: date,
+          label,
+          protein_g: protein,
+          calories: macros?.calories ?? null,
+          carbs_g: macros?.carbs_g ?? null,
+          fat_g: macros?.fat_g ?? null,
+          created_at: new Date().toISOString(),
+        });
         recompute(d, date);
       }),
+    scanFood: async (_image, _mediaType, note) => {
+      // Demo: no AI call, just a believable plate after a short "thinking" pause.
+      await new Promise((r) => setTimeout(r, 1200));
+      return {
+        label: note ? note.slice(0, 40) : "Chicken, rice & broccoli",
+        calories: 640,
+        protein_g: 52,
+        carbs_g: 68,
+        fat_g: 16,
+        confidence: "medium",
+        notes: "Demo estimate. Assumed about 6 oz of chicken and a cup of rice.",
+        items: [
+          { name: "Grilled chicken breast", portion: "6 oz", calories: 280, protein_g: 48, carbs_g: 0, fat_g: 6 },
+          { name: "White rice", portion: "1 cup", calories: 240, protein_g: 4, carbs_g: 53, fat_g: 1 },
+          { name: "Broccoli with oil", portion: "1 cup", calories: 120, protein_g: 0, carbs_g: 15, fat_g: 9 },
+        ],
+      };
+    },
     deleteNutrition: (id) =>
       mutate((d) => {
         const n = d.nutrition.find((x) => x.id === id);
