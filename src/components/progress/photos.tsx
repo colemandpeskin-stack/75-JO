@@ -1,8 +1,8 @@
 "use client";
 import * as React from "react";
-import { Camera, Globe, Lock, Trash2, Columns2, Send } from "lucide-react";
+import { Camera, Globe, Lock, Trash2, Send } from "lucide-react";
 import { useApp } from "@/components/app/app-provider";
-import { Card, SectionTitle } from "@/components/ui/card";
+import { SectionTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -11,14 +11,13 @@ import { useToast } from "@/components/ui/toast";
 import { diffDays, formatDate } from "@/lib/dates";
 import type { Photo } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
+import { TransformationCard } from "./transformation";
 
 export function PhotoGallery({ start }: { start: string }) {
   const { api, me } = useApp();
   const toast = useToast();
   const [photos, setPhotos] = React.useState<Photo[] | null>(null);
   const [urls, setUrls] = React.useState<Record<string, string>>({});
-  const [left, setLeft] = React.useState<string | null>(null);
-  const [right, setRight] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<Photo | null>(null);
 
   const load = React.useCallback(async () => {
@@ -26,8 +25,6 @@ export function PhotoGallery({ start }: { start: string }) {
       const list = await api.listPhotos();
       setPhotos(list);
       if (list.length) setUrls(await api.photoUrls(list.map((p) => p.storage_path)));
-      setLeft((l) => l ?? list[0]?.id ?? null);
-      setRight((r) => r ?? list[list.length - 1]?.id ?? null);
     } catch (e) {
       toast(errorMessage(e), "error");
       setPhotos([]);
@@ -40,49 +37,13 @@ export function PhotoGallery({ start }: { start: string }) {
   if (!photos) return <div className="grid h-40 place-items-center"><Spinner /></div>;
   if (!photos.length) return <Empty icon={<Camera className="size-7" />} title="No progress photos yet" body="Add one from Today. They're private unless you choose to share." />;
 
-  const byId = new Map(photos.map((p) => [p.id, p]));
-  const L = left ? byId.get(left) : undefined;
-  const R = right ? byId.get(right) : undefined;
   const dayOf = (p: Photo) => diffDays(p.log_date, start) + 1;
   const groups = new Map<string, Photo[]>();
   for (const p of [...photos].reverse()) groups.set(p.log_date, [...(groups.get(p.log_date) ?? []), p]);
 
   return (
     <div className="space-y-4">
-      <Card className="p-4">
-        <SectionTitle action={<Columns2 className="size-5 text-muted" />}>Compare</SectionTitle>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { p: L, set: setLeft, label: "Before" },
-            { p: R, set: setRight, label: "After" },
-          ].map(({ p, set, label }) => (
-            <div key={label}>
-              <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-surface-2">
-                {p && urls[p.storage_path] && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={urls[p.storage_path]} alt={`${label} photo`} className="h-full w-full object-cover" />
-                )}
-                <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider">
-                  {label} · Day {p ? dayOf(p) : "–"}
-                </span>
-              </div>
-              <select
-                value={p?.id ?? ""}
-                onChange={(e) => set(e.target.value)}
-                className="mt-2 h-10 w-full rounded-xl border border-line bg-surface-2 px-3 text-sm"
-                aria-label={`${label} photo`}
-              >
-                {photos.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    Day {dayOf(x)} · {formatDate(x.log_date)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-xs text-dim">Defaults to your starting photo vs. your latest.</p>
-      </Card>
+      <TransformationCard photos={photos} urls={urls} start={start} />
 
       <div>
         <SectionTitle>Gallery</SectionTitle>

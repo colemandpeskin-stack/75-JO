@@ -33,7 +33,7 @@ import type {
   CrownSpin,
 } from "./types";
 
-const KEY = "lockin-demo-db-v8";
+const KEY = "lockin-demo-db-v9";
 export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
 
 interface RawPost {
@@ -86,11 +86,14 @@ function rng(seed: number) {
 }
 
 function demoPhoto(day: number, hue: number) {
+  // the silhouette leans out a little over the challenge so the transformation slider has something to show
+  const k = Math.max(0.68, 1 - day * 0.013);
+  const v = Math.min(1.25, 1 + day * 0.01);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
 <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue},25%,22%)"/><stop offset="1" stop-color="hsl(${hue},20%,8%)"/></linearGradient></defs>
 <rect width="600" height="800" fill="url(#g)"/>
 <circle cx="300" cy="230" r="80" fill="hsl(${hue},10%,32%)"/>
-<path d="M150 760 C160 520 220 360 300 360 C380 360 440 520 450 760 Z" fill="hsl(${hue},10%,30%)"/>
+<path d="M${300 - 150 * k} 760 C${300 - 140 * k} 520 ${300 - 110 * v} 360 300 360 C${300 + 110 * v} 360 ${300 + 140 * k} 520 ${300 + 150 * k} 760 Z" fill="hsl(${hue},10%,30%)"/>
 <text x="40" y="70" font-family="Arial Black,Arial" font-weight="900" font-size="44" fill="#2CF58B">DAY ${day}</text>
 <text x="40" y="110" font-family="Arial" font-size="22" fill="#9a9a9a">DEMO PHOTO</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;

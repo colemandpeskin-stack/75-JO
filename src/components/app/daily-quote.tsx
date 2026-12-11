@@ -5,6 +5,7 @@ import { Flame } from "lucide-react";
 import { useApp } from "./app-provider";
 import { CHALLENGE_DAYS } from "@/lib/challenge";
 import { diffDays, formatDate } from "@/lib/dates";
+import { BeforeAfter, framesFrom, type Frame } from "@/components/progress/transformation";
 
 const SEEN_KEY = "lockin-quote-day";
 
@@ -51,20 +52,33 @@ export const QUOTES = [
   "You're not behind. You're building.",
 ];
 
-/** Full-screen quote the first time the app is opened each day. */
+/**
+ * Full-screen quote the first time the app is opened each day. On some days
+ * (every 7th, plus about 1 in 3 at random) it also shows your first progress
+ * photo vs. your latest.
+ */
 export function DailyQuote() {
-  const { today, phase, day, me } = useApp();
+  const { api, today, phase, day, me } = useApp();
   const [open, setOpen] = React.useState(false);
   const [quote, setQuote] = React.useState("");
+  const [glow, setGlow] = React.useState<{ first: Frame; last: Frame } | null>(null);
+  const start = me.challenge?.start_date ?? me.group?.start_date ?? null;
 
   React.useEffect(() => {
     if (localStorage.getItem(SEEN_KEY) === today) return;
     localStorage.setItem(SEEN_KEY, today);
     setQuote(QUOTES[Math.floor(Math.random() * QUOTES.length)]!);
     setOpen(true);
+    if (phase === "upcoming" || !me.challenge || (day % 7 !== 0 && Math.random() > 0.35)) return;
+    (async () => {
+      const photos = await api.listPhotos();
+      if (photos.length < 2) return;
+      const frames = framesFrom(photos, await api.photoUrls(photos.map((p) => p.storage_path)));
+      if (frames.length >= 2) setGlow({ first: frames[0]!, last: frames[frames.length - 1]! });
+    })().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today]);
 
-  const start = me.challenge?.start_date ?? me.group?.start_date ?? null;
   const headline =
     phase === "upcoming" && start
       ? `${diffDays(start, today)} day${diffDays(start, today) === 1 ? "" : "s"} until lock-in`
@@ -77,16 +91,22 @@ export function DailyQuote() {
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md data-[state=open]:animate-[rise_0.3s_ease-out]" />
         <D.Content
-          className="fixed inset-0 z-[70] flex flex-col items-center justify-center overflow-hidden px-8 text-center outline-none"
+          className="fixed inset-0 z-[70] flex flex-col items-center overflow-y-auto px-8 py-10 text-center outline-none"
           onClick={() => setOpen(false)}
         >
           <div className="pointer-events-none absolute left-1/2 top-1/3 size-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(44,245,139,0.22),transparent)] animate-[glow_4s_ease-in-out_infinite]" />
-          <div className="relative max-w-md animate-rise">
+          <div className="relative my-auto max-w-md animate-rise">
             <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-volt">
               <Flame className="size-4 text-flame" /> {headline}
             </p>
             <p className="mt-1 text-xs text-muted">{formatDate(today, { weekday: "long", month: "long", day: "numeric" })}</p>
-            <D.Title className="mt-8 font-display text-[2.6rem] font-black italic uppercase leading-[0.95] tracking-tight sm:text-6xl">
+            <D.Title
+              className={
+                glow
+                  ? "mt-6 font-display text-[1.9rem] font-black italic uppercase leading-[0.95] tracking-tight sm:text-5xl"
+                  : "mt-8 font-display text-[2.6rem] font-black italic uppercase leading-[0.95] tracking-tight sm:text-6xl"
+              }
+            >
               {`“${quote}”`.split(" ").map((w, i) => (
                 <span key={i} className="inline-block animate-[word_0.55s_cubic-bezier(0.2,0.8,0.2,1)_both]" style={{ animationDelay: `${0.25 + i * 0.07}s` }}>
                   {w}&nbsp;
@@ -94,9 +114,25 @@ export function DailyQuote() {
               ))}
             </D.Title>
             <D.Description className="sr-only">Daily motivation</D.Description>
+            {glow && start && (
+              <div className="mx-auto mt-7 w-full max-w-[17rem] animate-[rise_0.6s_ease-out_both]" style={{ animationDelay: "0.9s" }}>
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">
+                  Day {diffDays(glow.first.date, start) + 1} <span className="text-volt">→</span> Day {diffDays(glow.last.date, start) + 1}
+                </p>
+                <BeforeAfter
+                  intro
+                  before={glow.first.url}
+                  after={glow.last.url}
+                  beforeLabel={`Day ${diffDays(glow.first.date, start) + 1}`}
+                  afterLabel="Now"
+                  className="border border-line shadow-[0_0_40px_rgba(44,245,139,0.15)]"
+                />
+                <p className="mt-2 text-[11px] text-dim">Look how far you&apos;ve come. Drag to compare.</p>
+              </div>
+            )}
             <button
               onClick={() => setOpen(false)}
-              className="mt-10 inline-flex h-14 items-center justify-center rounded-full bg-volt px-10 font-bold text-black shadow-[0_0_40px_rgba(44,245,139,0.35)] transition active:scale-95"
+              className="mt-8 inline-flex h-14 items-center justify-center rounded-full bg-volt px-10 font-bold text-black shadow-[0_0_40px_rgba(44,245,139,0.35)] transition active:scale-95"
               autoFocus
             >
               {phase === "upcoming" ? "Get ready" : "Win the day"} →
