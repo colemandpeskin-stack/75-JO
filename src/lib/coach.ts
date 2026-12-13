@@ -166,14 +166,15 @@ const T: Record<string, Template> = {
   legs: { name: "Legs", focus: "Quads · hamstrings · glutes · calves", slots: [C("quads"), C("hamstrings"), C("quads"), C("glutes"), I("hamstrings"), I("calves"), I("core")] },
 };
 
-// Every split is 7 days: the challenge is every day, so you lift every day.
-// Day 7 is a lighter full-body session to recover without breaking the streak.
-export type SplitStyle = "ppl" | "bodypart" | "upperlower";
+// The challenge is every day, so you lift every day. Most splits are 7 days with
+// a lighter full-body day 7; the 5-day rotation just keeps cycling with no light day.
+export type SplitStyle = "ppl" | "bodypart" | "upperlower" | "rotation5";
 
 export const SPLIT_STYLES: { key: SplitStyle; label: string; sub: string }[] = [
   { key: "ppl", label: "Push / Pull / Legs+", sub: "PPL, arms & shoulders, upper, lower, light full body" },
   { key: "bodypart", label: "Body part", sub: "Chest, back, legs, shoulders, arms, glutes & hams, light full body" },
   { key: "upperlower", label: "Upper / Lower", sub: "Upper, lower ×3, then a light full body" },
+  { key: "rotation5", label: "5-day rotation", sub: "Chest, back, arms, shoulders, legs, then straight back to chest" },
 ];
 
 const X: Record<string, Template> = {
@@ -191,12 +192,14 @@ const SCHEDULES: Record<SplitStyle, Template[]> = {
   ppl: [T.push!, T.pull!, T.legs!, X.armsShoulders!, T.upper!, T.lower!, X.light!],
   bodypart: [X.chest!, X.back!, X.quadLegs!, X.shoulders!, X.arms!, X.posterior!, X.light!],
   upperlower: [T.upper!, T.lower!, { ...T.upper!, name: "Upper B" }, { ...T.lower!, name: "Lower B" }, { ...T.upper!, name: "Upper C" }, { ...T.lower!, name: "Lower C" }, X.light!],
+  rotation5: [X.chest!, X.back!, X.arms!, X.shoulders!, T.legs!],
 };
 
 const SPLIT_NAMES: Record<SplitStyle, string> = {
   ppl: "7-Day PPL+",
   bodypart: "7-Day Body Part",
   upperlower: "7-Day Upper / Lower",
+  rotation5: "5-Day Rotation",
 };
 
 export const SPLIT_LENGTH = 7;
@@ -226,7 +229,7 @@ function candidates(slot: Slot, prefs: SplitPrefs) {
   return list;
 }
 
-/** Builds a 7-day split (a lift every day) for 2-a-days. */
+/** Builds a split with a lift every day for 2-a-days (7 days, or the 5-day rotation). */
 export function generateSplit(prefs: SplitPrefs): { name: string; days: SplitDay[] } {
   const perSession = prefs.minutes === 45 ? 5 : prefs.minutes === 60 ? 6 : 7;
   const used = new Map<string, number>(); // spread variety across the week
@@ -269,6 +272,11 @@ export function generateSplit(prefs: SplitPrefs): { name: string; days: SplitDay
   });
 
   return { name: SPLIT_NAMES[prefs.style], days };
+}
+
+/** How a split of this many days repeats, for labels. */
+export function splitCycle(length: number) {
+  return length === 7 ? "repeats weekly" : `rotates every ${length} day${length === 1 ? "" : "s"}`;
 }
 
 /** Which split day is "today": rotates from the date the split started. */

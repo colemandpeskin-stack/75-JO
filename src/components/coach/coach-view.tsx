@@ -16,7 +16,7 @@ import { useToast } from "@/components/ui/toast";
 import { fireConfetti } from "@/components/ui/motion";
 import { addDays, formatDate } from "@/lib/dates";
 import {
-  EXERCISE_NAMES, GOALS, MUSCLES, PRESET_KEY, SPLIT_LENGTH, SPLIT_STYLES, e1rm, generateSplit, insights, liftHistory, presetFromDay, splitDayIndex, suggestWeight, weeklySets,
+  EXERCISE_NAMES, GOALS, MUSCLES, PRESET_KEY, SPLIT_LENGTH, SPLIT_STYLES, e1rm, generateSplit, insights, liftHistory, presetFromDay, splitCycle, splitDayIndex, suggestWeight, weeklySets,
   type Equipment, type Level, type LiftEntry, type Muscle, type SplitPrefs,
 } from "@/lib/coach";
 import type { Split, SplitDay, Workout } from "@/lib/api/types";
@@ -97,7 +97,7 @@ function TodayTab({ split, workouts, onBuild }: { split: Split | null; workouts:
         <Card className="bg-gradient-to-br from-[#121a15] to-surface text-center">
           <Wand2 className="mx-auto size-8 text-volt" />
           <h2 className="mt-3 font-display text-2xl font-bold">Build your split</h2>
-          <p className="mx-auto mt-1 max-w-xs text-sm text-muted">Answer five quick questions and the Coach builds a 7-day lifting plan. Your 45 min of cardio is separate.</p>
+          <p className="mx-auto mt-1 max-w-xs text-sm text-muted">Answer five quick questions and the Coach builds a plan with a lift every day. Your 45 min of cardio is separate.</p>
           <Button className="mt-4" onClick={onBuild}>
             <Sparkles /> Build my split
           </Button>
@@ -201,7 +201,7 @@ function TodayTab({ split, workouts, onBuild }: { split: Split | null; workouts:
   );
 }
 
-/** Every split is exactly 7 days: pad with empty days or trim. */
+/** A new custom split starts as 7 blank days. */
 function toSeven(days: SplitDay[]): SplitDay[] {
   const out = days.slice(0, SPLIT_LENGTH);
   while (out.length < SPLIT_LENGTH) out.push({ name: `Day ${out.length + 1}`, focus: "", exercises: [{ name: "", sets: 3, reps: "8-12" }] });
@@ -275,11 +275,11 @@ function SplitTab({ split, onSaved }: { split: Split | null; onSaved: () => Prom
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Your split</p>
             <h2 className="font-display text-3xl font-black italic">{split.name}</h2>
             <p className="text-xs text-muted">
-              7-day split · repeats weekly · started {formatDate(split.started_on)}
+              {split.days.length}-day split · {splitCycle(split.days.length)} · started {formatDate(split.started_on)}
             </p>
           </div>
           <div className="flex gap-1">
-            <Button size="icon" variant="ghost" aria-label="Edit split" onClick={() => setDraft({ name: split.name, goal: split.goal, days: toSeven(structuredClone(split.days)) })}>
+            <Button size="icon" variant="ghost" aria-label="Edit split" onClick={() => setDraft({ name: split.name, goal: split.goal, days: structuredClone(split.days) })}>
               <Pencil />
             </Button>
             <Button size="icon" variant="ghost" aria-label="Delete split" onClick={remove}>
@@ -357,7 +357,7 @@ function SplitBuilder({ onGenerate, onCancel, onCustom }: { onGenerate: (d: { na
           <h2 className="flex items-center gap-2 font-display text-2xl font-bold">
             <Wand2 className="size-5 text-volt" /> Split builder
           </h2>
-          <p className="text-sm text-muted">Every split is 7 days with a lift every day (that&apos;s your 45-min lift). Cardio is your second session. Day 7 is a lighter full-body day so you recover without breaking the streak.</p>
+          <p className="text-sm text-muted">Every split has a lift every day (that&apos;s your 45-min lift). Cardio is your second session. The 7-day splits end with a lighter full-body day; the 5-day rotation just keeps cycling.</p>
         </div>
         {onCancel && (
           <Button size="icon" variant="ghost" aria-label="Cancel" onClick={onCancel}>
@@ -366,7 +366,7 @@ function SplitBuilder({ onGenerate, onCancel, onCustom }: { onGenerate: (d: { na
         )}
       </div>
 
-      <Q label="1 · Split style (all 7 days)">
+      <Q label="1 · Split style">
         <div className="space-y-2">
           {SPLIT_STYLES.map((o) => (
             <button
@@ -476,7 +476,9 @@ function SplitEditor({
       <Card className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">Split name</p>
         <Input value={draft.name} onChange={(e) => onChange({ ...draft, name: e.target.value })} maxLength={60} />
-        <p className="text-xs text-dim">7 days, a lift every day. Swap exercises and change sets and reps however you want. Day 1 starts today, then it repeats every week.</p>
+        <p className="text-xs text-dim">
+          {draft.days.length} days, a lift every day. Swap exercises and change sets and reps however you want. Then it {splitCycle(draft.days.length)}.
+        </p>
       </Card>
       {draft.days.map((d, i) => (
         <Card key={i} className="space-y-3">
