@@ -183,7 +183,7 @@ function recompute(db: DemoDB, date: string) {
   const hasJournal = !!journal && (journal.body.trim().length > 0 || Object.keys(journal.prompts).length > 0);
   const hasPhoto = db.photos.some((p) => p.log_date === date);
   const perks = (db.spins ?? []).filter((x) => x.applies_on === date && x.target_id === DEMO_USER_ID).map((x) => x.perk);
-  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks, bonus: bonusFor(perks) });
+  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks, bonus: bonusFor(perks), skip: db.challenges.find((c) => c.user_id === DEMO_USER_ID)?.skip_tasks });
   Object.assign(log, {
     protein_g: protein,
     workout_count: workouts.length,
@@ -518,6 +518,17 @@ export function createDemoApi(): Api {
         const c = d.challenges.find((x) => x.user_id === DEMO_USER_ID);
         if (c) Object.assign(c, { start_date: date, end_date: addDays(date, 74) });
       }),
+    updatePlan: (skip) =>
+      mutate((d) => {
+        const c = d.challenges.find((x) => x.user_id === DEMO_USER_ID);
+        if (!c) return;
+        const today = todayInTz(d.settings.timezone ?? detectTimeZone());
+        if (d.settings.onboarded && c.start_date <= today && JSON.stringify(c.skip_tasks ?? []) !== JSON.stringify(skip)) {
+          throw new Error("Your plan is locked — your challenge has already started");
+        }
+        c.skip_tasks = [...skip];
+        recompute(d, today);
+      }),
     async uploadAvatar(file) {
       return blobToDataUrl(await compressImage(file, 256, 0.8));
     },
@@ -554,7 +565,7 @@ export function createDemoApi(): Api {
       }),
     getMembers: () =>
       read((d) =>
-        d.members.map((m) => ({ ...m, profile: profile(m.user_id), start_date: d.challenges.find((c) => c.user_id === m.user_id)?.start_date ?? null })),
+        d.members.map((m) => ({ ...m, profile: profile(m.user_id), start_date: d.challenges.find((c) => c.user_id === m.user_id)?.start_date ?? null, skip_tasks: d.challenges.find((c) => c.user_id === m.user_id)?.skip_tasks ?? [] })),
       ),
     removeMember: (_g, userId) => mutate((d) => void (d.members = d.members.filter((m) => m.user_id !== userId))),
     transferAdmin: (_g, userId) =>

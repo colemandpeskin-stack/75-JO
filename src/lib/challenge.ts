@@ -69,17 +69,21 @@ export const LIFESTYLE_GOALS: { key: LifestyleKey; label: string; description: s
   { key: "no_social", label: "No social media first 30 min", description: "Own the first half hour after waking." },
 ];
 
-export const CORE_RULES = [
-  { title: "Modified animal-based diet", body: "Whole foods from the approved list. No fast food, candy, soda or cheat meals." },
-  { title: "45-minute lift", body: "Workout #1: at least 45 minutes of lifting (weights or calisthenics)." },
-  { title: "45-minute cardio", body: "Workout #2: at least 45 minutes of cardio. Run, bike, swim, walk, stairs, sports. Indoors or out, any time of day." },
-  { title: "No booze, smoking or nicotine", body: "No alcohol, cigarettes, vapes, pouches or weed. The only exception: alcohol on a rush date with a rush pass." },
-  { title: "Drink your water", body: "Work toward one gallon (128 oz), where medically appropriate. Adjust your target if needed." },
-  { title: "Read 10 pages", body: "Nonfiction, physical or e-book. Audiobooks do not count. Snap a photo of the page you got to." },
-  { title: "1 hour of productive work", body: "60 focused minutes of studying or real work. No phone, no scrolling." },
-  { title: "Daily progress photo", body: "Private by default. You choose if any are ever shared." },
-  { title: "Hit your protein", body: "180–200 g by default; set an individual target that fits your body." },
-  { title: "Journal every night", body: "A few honest lines. Prompts are there if you need them." },
+export const CORE_KEYS = ["diet", "workout1", "workout2", "clean", "water", "reading", "study", "photo", "protein", "journal"] as const;
+export type CoreKey = (typeof CORE_KEYS)[number];
+export type PlanKey = CoreKey | LifestyleKey;
+
+export const CORE_RULES: { key: CoreKey; title: string; body: string }[] = [
+  { key: "diet", title: "Modified animal-based diet", body: "Whole foods from the approved list. No fast food, candy, soda or cheat meals." },
+  { key: "workout1", title: "45-minute lift", body: "Workout #1: at least 45 minutes of lifting (weights or calisthenics)." },
+  { key: "workout2", title: "45-minute cardio", body: "Workout #2: at least 45 minutes of cardio. Run, bike, swim, walk, stairs, sports. Indoors or out, any time of day." },
+  { key: "clean", title: "No booze, smoking or nicotine", body: "No alcohol, cigarettes, vapes, pouches or weed. The only exception: alcohol on a rush date with a rush pass." },
+  { key: "water", title: "Drink your water", body: "Work toward one gallon (128 oz), where medically appropriate. Adjust your target if needed." },
+  { key: "reading", title: "Read 10 pages", body: "Nonfiction, physical or e-book. Audiobooks do not count. Snap a photo of the page you got to." },
+  { key: "study", title: "1 hour of productive work", body: "60 focused minutes of studying or real work. No phone, no scrolling." },
+  { key: "photo", title: "Daily progress photo", body: "Private by default. You choose if any are ever shared." },
+  { key: "protein", title: "Hit your protein", body: "180–200 g by default; set an individual target that fits your body." },
+  { key: "journal", title: "Journal every night", body: "A few honest lines. Prompts are there if you need them." },
 ];
 
 export interface EvalInput {
@@ -92,7 +96,32 @@ export interface EvalInput {
   group: Pick<Group, "disabled_tasks"> | null;
   tasks: Pick<Task, "id" | "label">[];
   bonus?: Bonus;
+  /** Tasks this person chose not to track (their personal plan). */
+  skip?: readonly string[];
 }
+
+/** Short labels for the plan picker. */
+export const PLAN_LABELS: Record<PlanKey, { label: string; emoji: string }> = {
+  diet: { label: "Clean diet", emoji: "🥩" },
+  workout1: { label: "45-min lift", emoji: "🏋️" },
+  workout2: { label: "45-min cardio", emoji: "🏃" },
+  clean: { label: "No booze or nicotine", emoji: "🚭" },
+  water: { label: "Water", emoji: "💧" },
+  reading: { label: "Read 10 pages", emoji: "📖" },
+  study: { label: "1 hr productive work", emoji: "🧠" },
+  photo: { label: "Progress photo", emoji: "📸" },
+  protein: { label: "Protein", emoji: "🍗" },
+  journal: { label: "Nightly journal", emoji: "📝" },
+  creatine: { label: "Creatine", emoji: "💊" },
+  sleep: { label: "Sleep", emoji: "😴" },
+  bed: { label: "Bed made", emoji: "🛏️" },
+  no_social: { label: "No social first 30 min", emoji: "📵" },
+};
+
+/** Is this task part of the person's plan? */
+export const tracks = (skip: readonly string[] | null | undefined, key: string) => !skip?.includes(key);
+/** Is this the full challenge (nothing skipped)? */
+export const isFullPlan = (skip: readonly string[] | null | undefined) => !skip?.length;
 
 export function workoutChecks(workouts: EvalInput["workouts"], bonus: Bonus = NO_BONUS) {
   return {
@@ -167,13 +196,17 @@ export function evaluateDay(input: EvalInput) {
     tasks.push({ key: `custom:${t.id}`, label: t.label, detail: "Squad goal", group: "lifestyle", input: "toggle", done, progress: done ? 1 : 0 });
   }
 
+  const skip = new Set(input.skip ?? []);
+  if (skip.size) {
+    for (let i = tasks.length - 1; i >= 0; i--) if (skip.has(tasks[i].key)) tasks.splice(i, 1);
+  }
   const done = tasks.filter((t) => t.done).length;
   const coreComplete = tasks.filter((t) => t.group === "core").every((t) => t.done);
   return {
     tasks,
     done,
     total: tasks.length,
-    completion: Math.round((10000 * done) / tasks.length) / 100,
+    completion: tasks.length ? Math.round((10000 * done) / tasks.length) / 100 : 0,
     coreComplete,
   };
 }

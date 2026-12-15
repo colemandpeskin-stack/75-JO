@@ -123,6 +123,11 @@ export function SquadView() {
                         {m.profile.display_name ?? m.profile.username}
                         {isMe && <span className="text-xs font-normal text-muted">(you)</span>}
                         {m.role === "admin" && <ShieldCheck className="size-3.5 text-flame" />}
+                        {!!m.skip_tasks?.length && (
+                          <span className="rounded-full border border-line px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-muted" title="Tracks a custom set of tasks">
+                            Custom
+                          </span>
+                        )}
                         {awards?.todayCrown?.user_id === m.user_id &&
                           (() => {
                             const n = crownStreak(awards.crowns, m.user_id, today);

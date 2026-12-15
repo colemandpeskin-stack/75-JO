@@ -161,6 +161,10 @@ export function createSupabaseApi(): Api {
       const id = await me();
       must(await sb.from("challenges").update({ start_date: date }).eq("user_id", id));
     },
+    async updatePlan(skip) {
+      const id = await me();
+      must(await sb.from("challenges").update({ skip_tasks: skip }).eq("user_id", id));
+    },
     async uploadAvatar(file) {
       const id = await me();
       const path = `${id}/avatar-${Date.now()}.jpg`;
@@ -211,11 +215,12 @@ export function createSupabaseApi(): Api {
           .then((r) => must<{ user_id: string; role: "admin" | "member"; joined_at: string }[]>(r)),
         sb
           .from("challenges")
-          .select("user_id, start_date")
+          .select("*")
           .eq("group_id", groupId)
-          .then((r) => must<{ user_id: string; start_date: string }[]>(r)),
+          .then((r) => must<Pick<Challenge, "user_id" | "start_date" | "skip_tasks">[]>(r)),
       ]);
       const startMap = new Map(starts.map((s) => [s.user_id, s.start_date]));
+      const skipMap = new Map(starts.map((s) => [s.user_id, s.skip_tasks ?? []]));
       const profiles = await profilesById(rows.map((r) => r.user_id));
       return rows.map(
         (r): Member => ({
@@ -224,6 +229,7 @@ export function createSupabaseApi(): Api {
           joined_at: r.joined_at,
           profile: profiles.get(r.user_id) ?? unknownProfile(r.user_id),
           start_date: startMap.get(r.user_id) ?? null,
+          skip_tasks: skipMap.get(r.user_id) ?? [],
         }),
       );
     },

@@ -64,14 +64,35 @@ function Stepper({
   );
 }
 
-export function TargetsFields({ value, onChange, className }: { value: Targets; onChange: (v: Targets) => void; className?: string }) {
+export function TargetsFields({
+  value,
+  onChange,
+  className,
+  skip,
+}: {
+  value: Targets;
+  onChange: (v: Targets) => void;
+  className?: string;
+  /** Tasks left out of this person's plan: their targets are hidden. */
+  skip?: readonly string[];
+}) {
   const patch = (p: Partial<Targets>) => onChange({ ...value, ...p });
+  const on = (k: string) => !skip?.includes(k);
   return (
     <div className={cn("space-y-3", className)}>
-      <Stepper label="Protein" hint="Challenge default is 180–200 g" value={value.protein_target} step={5} min={50} max={400} unit="g" onChange={(v) => patch({ protein_target: v })} />
-      <Stepper label="Water" hint="1 gallon = 128 oz. Adjust if medically needed." value={value.water_target_oz} step={8} min={16} max={200} unit="oz" onChange={(v) => patch({ water_target_oz: v })} />
-      <Stepper label="Sleep" hint="Aim for eight" value={value.sleep_target} step={0.5} min={4} max={12} unit="h" onChange={(v) => patch({ sleep_target: v })} />
-      <Stepper label="Reading" hint="Nonfiction pages per day" value={value.pages_target} step={1} min={1} max={200} unit="pg" onChange={(v) => patch({ pages_target: v })} />
+      {on("protein") && (
+        <Stepper label="Protein" hint="Challenge default is 180–200 g" value={value.protein_target} step={5} min={50} max={400} unit="g" onChange={(v) => patch({ protein_target: v })} />
+      )}
+      {on("water") && (
+        <Stepper label="Water" hint="1 gallon = 128 oz. Adjust if medically needed." value={value.water_target_oz} step={8} min={16} max={200} unit="oz" onChange={(v) => patch({ water_target_oz: v })} />
+      )}
+      {on("sleep") && (
+        <Stepper label="Sleep" hint="Aim for eight" value={value.sleep_target} step={0.5} min={4} max={12} unit="h" onChange={(v) => patch({ sleep_target: v })} />
+      )}
+      {on("reading") && (
+        <Stepper label="Reading" hint="Nonfiction pages per day" value={value.pages_target} step={1} min={1} max={200} unit="pg" onChange={(v) => patch({ pages_target: v })} />
+      )}
+      {on("creatine") && (
       <div className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface-2 p-4">
         <div>
           <p className="font-semibold">Track 5g creatine</p>
@@ -79,6 +100,7 @@ export function TargetsFields({ value, onChange, className }: { value: Targets; 
         </div>
         <Switch checked={value.creatine_enabled} onCheckedChange={(c) => patch({ creatine_enabled: c })} aria-label="Track creatine" />
       </div>
+      )}
     </div>
   );
 }

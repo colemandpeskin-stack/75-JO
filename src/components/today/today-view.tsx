@@ -11,7 +11,7 @@ import { Card, Eyebrow } from "@/components/ui/card";
 import { Ring } from "@/components/ui/ring";
 import { Button } from "@/components/ui/button";
 import { FullPageSpinner } from "@/components/ui/misc";
-import { RUSH_PASSES, computeStreaks, dailyMessage, dayNumber, endDate, CORE_RULES } from "@/lib/challenge";
+import { RUSH_PASSES, computeStreaks, dailyMessage, dayNumber, endDate, CORE_RULES, tracks } from "@/lib/challenge";
 import { diffDays, formatDate, formatLong } from "@/lib/dates";
 import type { DailyLog, RushPass } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -37,7 +37,9 @@ export function TodayView() {
 }
 
 function DayView({ date, start }: { date: string; start: string }) {
-  const { api, today, phase } = useApp();
+  const { api, me, today, phase } = useApp();
+  const skip = me.challenge?.skip_tasks ?? [];
+  const on = (k: string) => tracks(skip, k);
   const day = useDay(date);
   const awards = useAwards();
   const [history, setHistory] = React.useState<DailyLog[]>([]);
@@ -141,23 +143,25 @@ function DayView({ date, start }: { date: string; start: string }) {
       {isToday && awards && (awards.wheel.canSpin || awards.wheel.mySpin) && <WheelCard data={awards} />}
 
       <Checklist day={day} />
-      <WorkoutsCard day={day} date={date} />
-      <WaterCard day={day} />
-      <ProteinCard day={day} date={date} />
-      <ReadingCard day={day} />
-      <StudyCard day={day} />
+      {(on("workout1") || on("workout2")) && <WorkoutsCard day={day} date={date} />}
+      {on("water") && <WaterCard day={day} />}
+      {on("protein") && <ProteinCard day={day} date={date} />}
+      {on("reading") && <ReadingCard day={day} />}
+      {on("study") && <StudyCard day={day} />}
       <SleepWeightCard day={day} />
-      <PhotoCard day={day} date={date} />
-      <JournalCard day={day} date={date} />
+      {on("photo") && <PhotoCard day={day} date={date} />}
+      {on("journal") && <JournalCard day={day} date={date} />}
       <JoCard day={day} date={date} />
-      <RushPassCard
-        date={date}
-        passes={passes}
-        onUsed={() => {
-          loadMeta();
-          day.reload();
-        }}
-      />
+      {on("clean") && (
+        <RushPassCard
+          date={date}
+          passes={passes}
+          onUsed={() => {
+            loadMeta();
+            day.reload();
+          }}
+        />
+      )}
       <GroupSummary />
       <ExcuseCard day={day} />
     </div>
@@ -246,7 +250,7 @@ function Upcoming({ start }: { start: string }) {
         </div>
       </Card>
       <div className="grid gap-2">
-        {CORE_RULES.map((r, i) => (
+        {CORE_RULES.filter((r) => tracks(me.challenge?.skip_tasks, r.key)).map((r, i) => (
           <div key={r.title} className="flex gap-3 rounded-2xl border border-line p-4">
             <span className="font-display font-bold text-volt">{String(i + 1).padStart(2, "0")}</span>
             <span className="text-sm">{r.title}</span>

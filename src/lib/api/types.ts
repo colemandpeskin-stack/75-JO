@@ -130,6 +130,8 @@ export interface Challenge {
   group_id: string | null;
   start_date: string;
   end_date: string;
+  /** Tasks this person chose not to track. Empty = the full challenge. */
+  skip_tasks?: string[];
 }
 
 export interface Member {
@@ -138,6 +140,8 @@ export interface Member {
   joined_at: string;
   profile: Profile;
   start_date: string | null;
+  /** Tasks this member left out of their plan (empty = full challenge). */
+  skip_tasks?: string[];
 }
 
 export interface DailyLog {
@@ -389,6 +393,8 @@ export interface Api {
   usernameAvailable(name: string): Promise<boolean>;
   updateSettings(patch: Partial<Omit<Settings, "user_id">>): Promise<void>;
   updateChallengeStart(date: string): Promise<void>;
+  /** Pick which tasks you track. Locked once your challenge has started. */
+  updatePlan(skip: string[]): Promise<void>;
   uploadAvatar(file: Blob): Promise<string>;
   // groups
   createGroup(input: CreateGroupInput): Promise<Group>;

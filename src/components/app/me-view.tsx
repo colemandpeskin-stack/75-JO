@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Bell, BookOpen, Camera, Download, LogOut, RotateCcw, ScrollText, Share, Smartphone, Trash2, Trophy, Utensils, PlusSquare } from "lucide-react";
 import { useApp } from "./app-provider";
 import { TargetsFields, type Targets } from "./targets-fields";
+import { PlanPicker } from "./plan-picker";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -15,7 +16,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { exitDemo } from "@/lib/api";
 import { resetDemo } from "@/lib/api/demo";
-import { endDate } from "@/lib/challenge";
+import { CORE_KEYS, PLAN_LABELS, endDate, isFullPlan, type PlanKey } from "@/lib/challenge";
 import { formatDate, isValidTimeZone } from "@/lib/dates";
 import { compressImage } from "@/lib/image";
 import { REMINDERS, isIos, isStandalone, notificationsSupported, resolvePrefs, showLocalNotification, subscribePush } from "@/lib/notifications";
@@ -42,6 +43,7 @@ export function MeView() {
   const [tz, setTz] = React.useState(me.settings.timezone);
   const [start, setStart] = React.useState(me.challenge?.start_date ?? today);
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [skip, setSkip] = React.useState<string[]>(me.challenge?.skip_tasks ?? []);
 
   async function run(key: string, fn: () => Promise<void>, ok = "Saved") {
     setBusy(key);
@@ -121,11 +123,46 @@ export function MeView() {
 
       <Card>
         <SectionTitle>Daily targets</SectionTitle>
-        <TargetsFields value={targets} onChange={setTargets} />
+        <TargetsFields value={targets} onChange={setTargets} skip={me.challenge?.skip_tasks} />
         <Button size="sm" className="mt-4" loading={busy === "targets"} onClick={() => run("targets", () => api.updateSettings({ ...targets }))}>
           Save targets
         </Button>
       </Card>
+
+      {me.challenge && (
+        <Card id="plan">
+          <SectionTitle>Your plan</SectionTitle>
+          {started ? (
+            <>
+              <p className="mb-3 text-sm text-muted">
+                {isFullPlan(me.challenge.skip_tasks)
+                  ? "The full 75 JO: all 10 core rules plus lifestyle goals."
+                  : `${CORE_KEYS.filter((k) => !me.challenge?.skip_tasks?.includes(k)).length} daily must-dos you picked.`}{" "}
+                Locked now that your challenge has started.
+              </p>
+              {!isFullPlan(me.challenge.skip_tasks) && (
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(PLAN_LABELS) as PlanKey[])
+                    .filter((k) => !me.challenge?.skip_tasks?.includes(k) && !(me.group?.disabled_tasks as string[] | undefined)?.includes(k))
+                    .map((k) => (
+                      <span key={k} className="rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-semibold">
+                        {PLAN_LABELS[k].emoji} {PLAN_LABELS[k].label}
+                      </span>
+                    ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="mb-4 text-sm text-muted">Choose what you track every day. You can change this until your start date.</p>
+              <PlanPicker skip={skip} onChange={setSkip} hidden={me.group?.disabled_tasks ?? []} />
+              <Button size="sm" className="mt-4" loading={busy === "plan"} onClick={() => run("plan", () => api.updatePlan(skip))}>
+                Save plan
+              </Button>
+            </>
+          )}
+        </Card>
+      )}
 
       <Link href="/progress?tab=photos#transformation" className="block">
         <Card className="flex items-center gap-4 transition hover:border-volt/50">

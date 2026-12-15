@@ -4,18 +4,19 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Camera, Check, Users, Plus } from "lucide-react";
 import { useApp } from "./app-provider";
 import { TargetsFields, type Targets } from "./targets-fields";
+import { PlanPicker } from "./plan-picker";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { Segmented } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
-import { CORE_RULES, LIFESTYLE_GOALS, endDate } from "@/lib/challenge";
+import { CORE_RULES, LIFESTYLE_GOALS, endDate, isFullPlan } from "@/lib/challenge";
 import { addDays, detectTimeZone, formatDate, formatLong } from "@/lib/dates";
 import { compressImage } from "@/lib/image";
 import type { GroupPreview } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
 
-const STEPS = ["Profile", "Squad", "Challenge", "Targets", "Rules"];
+const STEPS = ["Profile", "Squad", "Plan", "Challenge", "Targets", "Rules"];
 export const PENDING_INVITE = "lockin-pending-invite";
 
 export function Onboarding() {
@@ -40,6 +41,9 @@ export function Onboarding() {
   const [preview, setPreview] = React.useState<GroupPreview | null>(null);
   const [groupId, setGroupId] = React.useState(me.group?.id ?? null);
   const [groupLabel, setGroupLabel] = React.useState(me.group?.name ?? "");
+
+  // plan: which tasks you track
+  const [skip, setSkip] = React.useState<string[]>(me.challenge?.skip_tasks ?? []);
 
   // challenge
   const [myStart, setMyStart] = React.useState(me.challenge?.start_date ?? me.group?.start_date ?? today);
@@ -94,6 +98,9 @@ export function Onboarding() {
     }
   }
 
+  const rules = CORE_RULES.filter((r) => !skip.includes(r.key));
+  const lifestyle = LIFESTYLE_GOALS.filter((g) => !skip.includes(g.key) && !(me.group?.disabled_tasks ?? []).includes(g.key));
+
   const next = () => setStep((s) => Math.min(STEPS.length - 1, s + 1));
 
   const saveProfile = () =>
@@ -123,6 +130,12 @@ export function Onboarding() {
         setMyStart(preview.start_date);
         localStorage.removeItem(PENDING_INVITE);
       }
+      next();
+    });
+
+  const savePlan = () =>
+    run(async () => {
+      await api.updatePlan(skip);
       next();
     });
 
@@ -277,6 +290,14 @@ export function Onboarding() {
 
         {step === 2 && (
           <>
+            <Heading title="Pick your plan" body="Doing the whole thing, or just want some of it? Choose what you track every day. Locked once your challenge starts." />
+            <PlanPicker skip={skip} onChange={setSkip} hidden={me.group?.disabled_tasks ?? []} />
+            <Footer onClick={savePlan} busy={busy} />
+          </>
+        )}
+
+        {step === 3 && (
+          <>
             <Heading title="Your challenge" body="Optional details stay private — never on leaderboards." />
             <div className="space-y-4">
               <Field label="Your start date" hint={`Your 75 days: ${formatDate(myStart)} → ${formatDate(endDate(myStart))}. Usually the same as your squad.`}>
@@ -296,10 +317,10 @@ export function Onboarding() {
           </>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <>
             <Heading title="Set your targets" body="Personalize nutrition and hydration. You can change these anytime in settings." />
-            <TargetsFields value={targets} onChange={setTargets} />
+            <TargetsFields value={targets} onChange={setTargets} skip={skip} />
             <p className="mt-4 text-xs text-muted">
               Not medical advice. If you have a health condition, are pregnant, or take medication, talk to a professional about water, protein, creatine and training load.
             </p>
@@ -307,11 +328,18 @@ export function Onboarding() {
           </>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <>
-            <Heading title="The standard" body="Ten core requirements every day. Miss one and the day doesn't count toward your streak." />
+            <Heading
+              title={isFullPlan(skip) ? "The standard" : "Your plan"}
+              body={
+                isFullPlan(skip)
+                  ? "Ten core requirements every day. Miss one and the day doesn't count toward your streak."
+                  : `${rules.length} daily must-do${rules.length === 1 ? "" : "s"}. Hit them all and the day counts toward your streak.`
+              }
+            />
             <ol className="space-y-2">
-              {CORE_RULES.map((r, i) => (
+              {rules.map((r, i) => (
                 <li key={r.title} className="flex gap-3 rounded-2xl border border-line bg-surface p-4">
                   <span className="font-display text-lg font-bold text-volt">{String(i + 1).padStart(2, "0")}</span>
                   <div>
@@ -321,18 +349,20 @@ export function Onboarding() {
                 </li>
               ))}
             </ol>
-            <p className="mb-2 mt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Lifestyle goals</p>
+            {lifestyle.length > 0 && <p className="mb-2 mt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Lifestyle goals</p>}
             <ul className="space-y-1 text-sm text-muted">
-              {LIFESTYLE_GOALS.map((g) => (
+              {lifestyle.map((g) => (
                 <li key={g.key}>• {g.label}</li>
               ))}
             </ul>
+            {!skip.includes("clean") && (
             <div className="mt-6 rounded-2xl border border-rush/30 bg-rush/5 p-4 text-sm">
               <p className="font-semibold text-rush">Rush passes</p>
               <p className="mt-1 text-muted">
                 Five optional alcohol exceptions, only on squad-designated rush dates and only for members 21+. All other requirements still apply. Drinking is never required.
               </p>
             </div>
+            )}
             <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-4">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[#2cf58b]" />
               <span className="text-sm">I&apos;ve read the rules and I&apos;m ready to lock in with my squad.</span>
