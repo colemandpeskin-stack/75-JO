@@ -133,14 +133,19 @@ export function createSupabaseApi(): Api {
         sb.from("user_settings").select("*").eq("user_id", id).single().then((r) => must<Settings>(r)),
         sb.from("challenges").select("*").eq("user_id", id).maybeSingle().then((r) => must<Challenge | null>(r)),
       ]);
-      const gid = settings.active_group_id ?? challenge?.group_id ?? null;
-      let group: Group | null = null;
-      let tasks: Task[] = [];
-      if (gid) {
-        group = must<Group | null>(await sb.from("groups").select("*").eq("id", gid).maybeSingle());
-        if (group) tasks = must<Task[]>(await sb.from("tasks").select("*").eq("group_id", gid).order("sort").order("created_at"));
-      }
-      return { profile, settings: { ...settings, notification_prefs: settings.notification_prefs ?? {} }, challenge, group, tasks };
+      const memberships = must<{ group_id: string }[]>(await sb.from("group_members").select("group_id, joined_at").eq("user_id", id).order("joined_at"));
+      const ids = memberships.map((m) => m.group_id);
+      const all = ids.length ? must<Group[]>(await sb.from("groups").select("*").in("id", ids)) : [];
+      const byId = new Map(all.map((g) => [g.id, g]));
+      const groups = ids.flatMap((g) => (byId.has(g) ? [{ id: g, name: byId.get(g)!.name, avatar_url: byId.get(g)!.avatar_url }] : []));
+      const homeId = challenge?.group_id && byId.has(challenge.group_id) ? challenge.group_id : (groups[0]?.id ?? null);
+      const gid = settings.active_group_id && byId.has(settings.active_group_id) ? settings.active_group_id : homeId;
+      const tasksFor = async (g: string | null) =>
+        g ? must<Task[]>(await sb.from("tasks").select("*").eq("group_id", g).order("sort").order("created_at")) : [];
+      const [tasks, homeTasks] = await Promise.all([tasksFor(gid), gid === homeId ? null : tasksFor(homeId)]);
+      const group = gid ? (byId.get(gid) ?? null) : null;
+      const home = { group: homeId ? (byId.get(homeId) ?? null) : null, tasks: homeTasks ?? tasks };
+      return { profile, settings: { ...settings, notification_prefs: settings.notification_prefs ?? {} }, challenge, group, tasks, groups, home };
     },
     async updateProfile(patch) {
       const id = await me();
@@ -156,6 +161,10 @@ export function createSupabaseApi(): Api {
     async updateSettings(patch) {
       const id = await me();
       must(await sb.from("user_settings").update(patch).eq("user_id", id));
+    },
+    async setActiveGroup(groupId) {
+      const id = await me();
+      must(await sb.from("user_settings").update({ active_group_id: groupId }).eq("user_id", id));
     },
     async updateChallengeStart(date) {
       const id = await me();
@@ -258,6 +267,12 @@ export function createSupabaseApi(): Api {
     },
     async getSpins(groupId) {
       const res = await sb.from("crown_spins").select("group_id, week, user_id, perk, target_id, applies_on").eq("group_id", groupId).order("week");
+      if (res.error) return [];
+      return res.data as CrownSpin[];
+    },
+    async getMySpins(date) {
+      const id = await me();
+      const res = await sb.from("crown_spins").select("group_id, week, user_id, perk, target_id, applies_on").eq("target_id", id).eq("applies_on", date);
       if (res.error) return [];
       return res.data as CrownSpin[];
     },

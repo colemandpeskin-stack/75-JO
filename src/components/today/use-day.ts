@@ -24,12 +24,10 @@ export function useDay(date: string) {
   const [perkSpins, setPerkSpins] = React.useState<CrownSpin[]>([]);
 
   // extra work a crown winner handed to me for this day
-  const groupId = me.group?.id;
   const loadPerks = React.useCallback(async () => {
-    if (!groupId) return;
-    const spins = await api.getSpins(groupId).catch(() => []);
+    const spins = await api.getMySpins(date).catch(() => []);
     setPerkSpins(spins.filter((s) => s.target_id === session.userId && s.applies_on === date));
-  }, [api, groupId, session.userId, date]);
+  }, [api, session.userId, date]);
   React.useEffect(() => {
     loadPerks();
     window.addEventListener(SPIN_DONE, loadPerks);
@@ -119,8 +117,8 @@ export function useDay(date: string) {
     hasPhoto: photos.length > 0,
     hasJournal,
     settings: me.settings,
-    group: me.group,
-    tasks: me.tasks,
+    group: me.home.group,
+    tasks: me.home.tasks,
     bonus,
     skip: me.challenge?.skip_tasks,
   });

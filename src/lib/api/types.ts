@@ -367,8 +367,20 @@ export interface MeBundle {
   profile: Profile;
   settings: Settings;
   challenge: Challenge | null;
+  /** The squad you're viewing (Squad, Feed, crowns). */
   group: Group | null;
+  /** Squad tasks of the squad you're viewing. */
   tasks: Task[];
+  /** Every squad you're in, for the switcher. */
+  groups: SquadLite[];
+  /** Your home squad: the one your challenge belongs to. Its rules score your day. */
+  home: { group: Group | null; tasks: Task[] };
+}
+
+export interface SquadLite {
+  id: string;
+  name: string;
+  avatar_url: string | null;
 }
 
 export interface CreateGroupInput {
@@ -393,6 +405,8 @@ export interface Api {
   usernameAvailable(name: string): Promise<boolean>;
   updateSettings(patch: Partial<Omit<Settings, "user_id">>): Promise<void>;
   updateChallengeStart(date: string): Promise<void>;
+  /** Switch which squad you're looking at. */
+  setActiveGroup(groupId: string): Promise<void>;
   /** Pick which tasks you track. Locked once your challenge has started. */
   updatePlan(skip: string[]): Promise<void>;
   uploadAvatar(file: Blob): Promise<string>;
@@ -412,6 +426,8 @@ export interface Api {
   groupDayStats(groupId: string): Promise<DayStat[]>;
   getCrowns(groupId: string): Promise<Crown[]>;
   getSpins(groupId: string): Promise<CrownSpin[]>;
+  /** Wheel extras handed to me for a day, from any squad. */
+  getMySpins(date: string): Promise<CrownSpin[]>;
   /** Spin the weekly wheel for `week` (server checks you have the most crowns). */
   spinCrownWheel(week: number): Promise<string>;
   /** Hand your spin to a squad member. Returns the day it lands on. */

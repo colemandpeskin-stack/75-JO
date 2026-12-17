@@ -514,7 +514,13 @@ export function createDemoApi(): Api {
         challenge: myChallenge(),
         group: d.group,
         tasks: d.tasks,
+        groups: d.group ? [{ id: d.group.id, name: d.group.name, avatar_url: d.group.avatar_url }] : [],
+        home: { group: d.group, tasks: d.tasks },
       })),
+    setActiveGroup: (groupId) =>
+      mutate((d) => {
+        d.settings.active_group_id = groupId;
+      }),
     updateProfile: (patch) => mutate((d) => void Object.assign(d.profiles.find((p) => p.id === DEMO_USER_ID)!, patch)),
     usernameAvailable: async (name) => !db.profiles.some((p) => p.username === name.toLowerCase() && p.id !== DEMO_USER_ID),
     updateSettings: (patch) => mutate((d) => void Object.assign(d.settings, patch)),
@@ -740,6 +746,7 @@ export function createDemoApi(): Api {
       }),
     deleteSplit: () => mutate((d) => void (d.split = null)),
     getSpins: () => read((d) => [...(d.spins ?? [])]),
+    getMySpins: (date) => read((d) => (d.spins ?? []).filter((s) => s.target_id === DEMO_USER_ID && s.applies_on === date)),
     getCrowns: () => read((d) => demoCrowns(d)),
     spinCrownWheel: (week) =>
       mutate((d) => {

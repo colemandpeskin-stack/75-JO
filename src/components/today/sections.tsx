@@ -519,7 +519,7 @@ export function RushPassCard({ date, passes, onUsed, readOnly }: { date: string;
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const remaining = RUSH_PASSES - passes.length;
-  const rushDates = [...(me.group?.rush_dates ?? [])].sort();
+  const rushDates = [...(me.home.group?.rush_dates ?? [])].sort();
   const eligible = !!me.settings.birthdate && ageOn(me.settings.birthdate, today) >= 21;
   const isRushDay = rushDates.includes(date);
   const usedToday = passes.some((p) => p.rush_date === date);

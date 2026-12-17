@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, Send, Check, ChevronDown, Copy, Flame, ShieldCheck, Settings, Share2, Users, BookOpen, Dumbbell, CalendarCheck2 } from "lucide-react";
+import { Camera, Send, Check, ChevronDown, Plus, Copy, Flame, ShieldCheck, Settings, Share2, Users, BookOpen, Dumbbell, CalendarCheck2 } from "lucide-react";
 import { useApp } from "./app-provider";
 import { ChirpLinkCard } from "@/components/chirps/chirps";
 import { BadgeBoard, CrownCard, WheelCard, useAwards } from "@/components/badges/awards";
@@ -61,7 +61,7 @@ export function SquadView() {
           <Avatar name={g.name} src={g.avatar_url} size={56} />
           <div>
             <Eyebrow>Squad · {members.length} members</Eyebrow>
-            <h1 className="font-display text-4xl font-black italic leading-none">{g.name}</h1>
+            <SquadSwitcher />
           </div>
         </div>
         <Link href="/squad/settings" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface" aria-label="Squad settings">
@@ -266,6 +266,17 @@ export function InviteCard() {
 }
 
 function NoSquad() {
+  return (
+    <div className="space-y-4">
+      <h1 className="font-display text-5xl font-black italic">Squad up</h1>
+      <p className="text-muted">The challenge is better with people holding you to it.</p>
+      <SquadForm />
+    </div>
+  );
+}
+
+/** Join with an invite code or create a squad. Your challenge stays with your first squad. */
+function SquadForm({ onDone }: { onDone?: () => void }) {
   const { api, today, refresh } = useApp();
   const toast = useToast();
   const router = useRouter();
@@ -279,9 +290,13 @@ function NoSquad() {
     setBusy(true);
     try {
       if (mode === "join") await api.joinGroup(code.trim());
-      else await api.createGroup({ name: name.trim(), start_date: start });
+      else {
+        if (name.trim().length < 2) throw new Error("Name your squad");
+        await api.createGroup({ name: name.trim(), start_date: start });
+      }
       await refresh();
       router.refresh();
+      onDone?.();
     } catch (e) {
       toast(errorMessage(e), "error");
     } finally {
@@ -291,8 +306,6 @@ function NoSquad() {
 
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-5xl font-black italic">Squad up</h1>
-      <p className="text-muted">The challenge is better with people holding you to it.</p>
       <Segmented
         value={mode}
         onChange={setMode}
@@ -309,7 +322,7 @@ function NoSquad() {
         ) : (
           <>
             <Field label="Squad name">
-              <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
+              <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Hometown crew" />
             </Field>
             <Field label="Start date">
               <Input type="date" value={start} min={addDays(today, -7)} onChange={(e) => setStart(e.target.value)} />
@@ -321,6 +334,67 @@ function NoSquad() {
         </Button>
       </Card>
     </div>
+  );
+}
+
+/** Squad name in the header: tap to switch squads or add another one. */
+function SquadSwitcher() {
+  const { api, me, refresh } = useApp();
+  const toast = useToast();
+  const router = useRouter();
+  const [open, setOpen] = React.useState(false);
+  const [adding, setAdding] = React.useState(false);
+  const g = me.group!;
+  const homeId = me.home.group?.id;
+
+  async function pick(id: string) {
+    if (id === g.id) return setOpen(false);
+    try {
+      await api.setActiveGroup(id);
+      await refresh();
+      router.refresh();
+      setOpen(false);
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    }
+  }
+
+  return (
+    <>
+      <button onClick={() => (setAdding(false), setOpen(true))} className="flex items-center gap-1.5 text-left" aria-label="Switch or add squad">
+        <h1 className="font-display text-4xl font-black italic leading-none">{g.name}</h1>
+        <ChevronDown className="size-5 shrink-0 text-muted" />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent title="Your squads" description="Everything you log and post shows up in all of them. Your challenge rules come from your home squad.">
+          <div className="space-y-2">
+            {me.groups.map((x) => (
+              <button
+                key={x.id}
+                onClick={() => pick(x.id)}
+                className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left", x.id === g.id ? "border-volt/50 bg-volt/10" : "border-line bg-surface-2")}
+              >
+                <Avatar name={x.name} src={x.avatar_url} size={40} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{x.name}</p>
+                  {x.id === homeId && <p className="text-xs text-muted">Home squad · your challenge</p>}
+                </div>
+                {x.id === g.id && <Check className="size-5 text-volt" />}
+              </button>
+            ))}
+          </div>
+          {adding ? (
+            <div className="mt-5">
+              <SquadForm onDone={() => setOpen(false)} />
+            </div>
+          ) : (
+            <Button variant="secondary" className="mt-4 w-full" onClick={() => setAdding(true)}>
+              <Plus /> Add a squad
+            </Button>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

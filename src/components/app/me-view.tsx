@@ -143,7 +143,7 @@ export function MeView() {
               {!isFullPlan(me.challenge.skip_tasks) && (
                 <div className="flex flex-wrap gap-2">
                   {(Object.keys(PLAN_LABELS) as PlanKey[])
-                    .filter((k) => !me.challenge?.skip_tasks?.includes(k) && !(me.group?.disabled_tasks as string[] | undefined)?.includes(k))
+                    .filter((k) => !me.challenge?.skip_tasks?.includes(k) && !(me.home.group?.disabled_tasks as string[] | undefined)?.includes(k))
                     .map((k) => (
                       <span key={k} className="rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-semibold">
                         {PLAN_LABELS[k].emoji} {PLAN_LABELS[k].label}
@@ -155,7 +155,7 @@ export function MeView() {
           ) : (
             <>
               <p className="mb-4 text-sm text-muted">Choose what you track every day. You can change this until your start date.</p>
-              <PlanPicker skip={skip} onChange={setSkip} hidden={me.group?.disabled_tasks ?? []} />
+              <PlanPicker skip={skip} onChange={setSkip} hidden={me.home.group?.disabled_tasks ?? []} />
               <Button size="sm" className="mt-4" loading={busy === "plan"} onClick={() => run("plan", () => api.updatePlan(skip))}>
                 Save plan
               </Button>
