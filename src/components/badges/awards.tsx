@@ -209,7 +209,7 @@ export function CrownCard({ data }: { data: AwardsData }) {
           ) : (
             <>
               <p className="font-display text-2xl font-black italic">Up for grabs</p>
-              <p className="text-xs text-muted">First to finish the 45 min lift, 45 min cardio and 1 hour of work, on your own clock.</p>
+              <p className="text-xs text-muted">Earliest finish time on your logged lift and cardio, with your hour of work done too. Your own clock.</p>
             </>
           )}
         </div>

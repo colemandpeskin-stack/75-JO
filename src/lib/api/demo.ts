@@ -4,7 +4,7 @@
 // profile has is_demo = true and the UI shows a persistent DEMO banner.
 
 import { addDays, ageOn, detectTimeZone, todayInTz, zonedToIso } from "../dates";
-import { PERK_KEYS, STUDY_TARGET, bonusFor, evaluateDay, workoutChecks } from "../challenge";
+import { PERK_KEYS, STUDY_TARGET, bonusFor, evaluateDay, isCardio, isLift, workoutChecks } from "../challenge";
 import { wheelSpinDay, weekStanding } from "../wheel";
 import { generateSplit } from "../coach";
 import { blobToDataUrl, compressImage } from "../image";
@@ -196,12 +196,17 @@ function recompute(db: DemoDB, date: string) {
     core_complete: ev.coreComplete,
     updated_at: new Date().toISOString(),
   });
-  // crown timing, same rule as the server: lift + cardio + work all done
+  // crown timing, same rule as the server: when the lift and cardio were finished
+  // (entered start time + duration), once the hour of work is logged too
   const bonus = bonusFor(perks);
   const w = workoutChecks(workouts, bonus);
   const trio = w.lift && w.cardio && log.study_min >= STUDY_TARGET + bonus.study;
   if (!trio) log.trio_local_sec = null;
-  else if (log.trio_local_sec == null) log.trio_local_sec = Math.floor((Date.now() - new Date(zonedToIso(date, "00:00", db.settings.timezone)).getTime()) / 1000);
+  else {
+    const end = (ok: (x: Workout) => boolean) => Math.min(...workouts.filter(ok).map((x) => new Date(x.started_at).getTime() + x.duration_min * 60000));
+    const finish = Math.max(end((x) => isLift(x.type) && x.duration_min >= w.liftMin), end((x) => isCardio(x.type) && x.duration_min >= w.cardioMin));
+    log.trio_local_sec = Math.max(0, Math.floor((finish - new Date(zonedToIso(date, "00:00", db.settings.timezone)).getTime()) / 1000));
+  }
   return log;
 }
 
