@@ -61,6 +61,10 @@ export interface Group {
   start_date: string;
   rush_dates: string[];
   disabled_tasks: LifestyleKey[];
+  /** Standard tasks this squad doesn't track. */
+  skip_tasks?: string[];
+  /** Side squad: goals can change any time; members count from the day they join. */
+  flex?: boolean;
   chirp_code: string;
   chirps_enabled: boolean;
   created_at: string;
@@ -372,7 +376,9 @@ export interface MeBundle {
   /** Squad tasks of the squad you're viewing. */
   tasks: Task[];
   /** Every squad you're in, for the switcher. */
-  groups: SquadLite[];
+  groups: Group[];
+  /** Custom goals of your other squads (not your home squad), to check off on Today. */
+  extraTasks: Task[];
   /** Your home squad: the one your challenge belongs to. Its rules score your day. */
   home: { group: Group | null; tasks: Task[] };
 }
@@ -414,7 +420,7 @@ export interface Api {
   createGroup(input: CreateGroupInput): Promise<Group>;
   previewGroup(code: string): Promise<GroupPreview | null>;
   joinGroup(code: string, myStart?: string | null): Promise<string>;
-  updateGroup(id: string, patch: Partial<Pick<Group, "name" | "avatar_url" | "start_date" | "rush_dates" | "disabled_tasks" | "chirps_enabled">>): Promise<void>;
+  updateGroup(id: string, patch: Partial<Pick<Group, "name" | "avatar_url" | "start_date" | "rush_dates" | "disabled_tasks" | "skip_tasks" | "chirps_enabled">>): Promise<void>;
   uploadGroupAvatar(groupId: string, file: Blob): Promise<string>;
   regenerateInvite(groupId: string): Promise<string>;
   getMembers(groupId: string): Promise<Member[]>;

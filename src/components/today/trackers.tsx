@@ -530,3 +530,43 @@ function ExactInput({ value, max, unit, label, onCommit }: { value: number; max:
     </label>
   );
 }
+
+// ---------------------------------------------------------------------
+// Goals from your other squads (e.g. a hometown squad), checked off here
+// ---------------------------------------------------------------------
+export function SquadGoalsCard({ day, readOnly }: { day: DayData; readOnly?: boolean }) {
+  const { me } = useApp();
+  if (!me.extraTasks.length) return null;
+  const names = new Map(me.groups.map((g) => [g.id, g.name]));
+  const bySquad = [...new Set(me.extraTasks.map((t) => t.group_id))];
+  return (
+    <Card id="squad-goals" className="scroll-mt-24">
+      {bySquad.map((gid) => (
+        <div key={gid} className="mb-3 last:mb-0">
+          <h2 className="mb-2 font-display text-lg font-bold">{names.get(gid) ?? "Squad"} goals</h2>
+          <div className="space-y-2">
+            {me.extraTasks
+              .filter((t) => t.group_id === gid)
+              .map((t) => {
+                const done = !!day.log?.custom?.[t.id];
+                return (
+                  <button
+                    key={t.id}
+                    disabled={readOnly}
+                    onClick={() => day.patch({ custom: { ...(day.log?.custom ?? {}), [t.id]: !done } })}
+                    className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left", done ? "border-volt/40 bg-volt/10" : "border-line bg-surface-2")}
+                    aria-pressed={done}
+                  >
+                    <span className={cn("grid size-6 shrink-0 place-items-center rounded-full border", done ? "border-volt bg-volt text-black" : "border-line")}>
+                      {done && <Check className="size-3.5" strokeWidth={3} />}
+                    </span>
+                    <span className="flex-1 text-sm font-semibold">{t.label}</span>
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+      ))}
+    </Card>
+  );
+}

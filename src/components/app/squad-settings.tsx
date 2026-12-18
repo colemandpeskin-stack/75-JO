@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Bird, Camera, Lock, LogOut, Plus, RefreshCw, ShieldCheck, Trash2, UserMinus, X } from "lucide-react";
 import { useApp } from "./app-provider";
 import { InviteCard } from "./squad-view";
+import { PlanPicker } from "./plan-picker";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -29,6 +30,7 @@ export function SquadSettings() {
   const [newTask, setNewTask] = React.useState("");
   const [members, setMembers] = React.useState<Member[]>([]);
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [squadSkip, setSquadSkip] = React.useState<string[]>(g?.skip_tasks ?? []);
 
   const loadMembers = React.useCallback(() => {
     if (g) api.getMembers(g.id).then(setMembers).catch(() => {});
@@ -43,6 +45,8 @@ export function SquadSettings() {
     );
   }
   const started = g.start_date <= today;
+  // side squads (e.g. a hometown group) can change goals any time
+  const locked = started && !g.flex;
 
   async function run(key: string, fn: () => Promise<void>, ok?: string) {
     setBusy(key);
@@ -167,6 +171,8 @@ export function SquadSettings() {
         )}
       </Card>
 
+      {!g.flex && (
+        <>
       <Card className="space-y-3">
         <SectionTitle>Rush dates</SectionTitle>
         <p className="text-sm text-muted">
@@ -204,31 +210,58 @@ export function SquadSettings() {
           </div>
         )}
       </Card>
+        </>
+      )}
 
       <Card className="space-y-3">
-        <SectionTitle action={started && <Lock className="size-4 text-muted" />}>Lifestyle goals</SectionTitle>
-        <p className="text-sm text-muted">{started ? "Locked for the rest of the challenge." : "Configure before day one. They lock when the challenge starts."}</p>
-        {LIFESTYLE_GOALS.map((goal) => (
+        <SectionTitle action={locked && <Lock className="size-4 text-muted" />}>{g.flex ? "Squad goals" : "Lifestyle goals"}</SectionTitle>
+        <p className="text-sm text-muted">
+          {g.flex
+            ? "Pick what this squad tracks and add your own goals. Change them any time. Everyone here is scored by these, starting from the day they joined."
+            : started
+              ? "Locked for the rest of the challenge."
+              : "Configure before day one. They lock when the challenge starts."}
+        </p>
+        {g.flex && (
+          <div className="pb-2">
+            <PlanPicker
+              key={(g.skip_tasks ?? []).join(",")}
+              skip={squadSkip}
+              onChange={setSquadSkip}
+              disabled={!isAdmin}
+              fullLabel="Everything"
+              customLabel="Pick goals"
+              fullText="All 10 daily must-dos plus the bonus habits."
+            />
+            {isAdmin && squadSkip.join(",") !== (g.skip_tasks ?? []).join(",") && (
+              <Button size="sm" className="mt-3" loading={busy === "squadgoals"} onClick={() => run("squadgoals", () => api.updateGroup(g.id, { skip_tasks: squadSkip }), "Squad goals saved")}>
+                Save squad goals
+              </Button>
+            )}
+            <p className="mb-1 mt-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Your own goals</p>
+          </div>
+        )}
+        {!g.flex && LIFESTYLE_GOALS.map((goal) => (
           <div key={goal.key} className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-3.5">
             <div className="flex-1">
               <p className="text-sm font-semibold">{goal.label}</p>
               <p className="text-xs text-muted">{goal.description}</p>
             </div>
-            <Switch checked={!g.disabled_tasks.includes(goal.key)} disabled={!isAdmin || started || busy === "goal"} onCheckedChange={(c) => toggleGoal(goal.key, c)} aria-label={goal.label} />
+            <Switch checked={!g.disabled_tasks.includes(goal.key)} disabled={!isAdmin || locked || busy === "goal"} onCheckedChange={(c) => toggleGoal(goal.key, c)} aria-label={goal.label} />
           </div>
         ))}
         {me.tasks.map((t) => (
           <div key={t.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-3.5">
             <p className="flex-1 text-sm font-semibold">{t.label}</p>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">Custom</span>
-            {isAdmin && !started && (
+            {isAdmin && !locked && (
               <button onClick={() => run("task", () => api.deleteTask(t.id))} className="p-1 text-dim hover:text-danger" aria-label={`Remove ${t.label}`}>
                 <Trash2 className="size-4" />
               </button>
             )}
           </div>
         ))}
-        {isAdmin && !started && (
+        {isAdmin && !locked && (
           <form
             className="flex gap-2"
             onSubmit={(e) => {

@@ -137,15 +137,15 @@ export function createSupabaseApi(): Api {
       const ids = memberships.map((m) => m.group_id);
       const all = ids.length ? must<Group[]>(await sb.from("groups").select("*").in("id", ids)) : [];
       const byId = new Map(all.map((g) => [g.id, g]));
-      const groups = ids.flatMap((g) => (byId.has(g) ? [{ id: g, name: byId.get(g)!.name, avatar_url: byId.get(g)!.avatar_url }] : []));
+      const groups = ids.flatMap((g) => (byId.has(g) ? [byId.get(g)!] : []));
       const homeId = challenge?.group_id && byId.has(challenge.group_id) ? challenge.group_id : (groups[0]?.id ?? null);
       const gid = settings.active_group_id && byId.has(settings.active_group_id) ? settings.active_group_id : homeId;
-      const tasksFor = async (g: string | null) =>
-        g ? must<Task[]>(await sb.from("tasks").select("*").eq("group_id", g).order("sort").order("created_at")) : [];
-      const [tasks, homeTasks] = await Promise.all([tasksFor(gid), gid === homeId ? null : tasksFor(homeId)]);
+      const allTasks = ids.length ? must<Task[]>(await sb.from("tasks").select("*").in("group_id", ids).order("sort").order("created_at")) : [];
+      const tasksOf = (g: string | null) => allTasks.filter((t) => t.group_id === g);
       const group = gid ? (byId.get(gid) ?? null) : null;
-      const home = { group: homeId ? (byId.get(homeId) ?? null) : null, tasks: homeTasks ?? tasks };
-      return { profile, settings: { ...settings, notification_prefs: settings.notification_prefs ?? {} }, challenge, group, tasks, groups, home };
+      const home = { group: homeId ? (byId.get(homeId) ?? null) : null, tasks: tasksOf(homeId) };
+      const extraTasks = allTasks.filter((t) => t.group_id !== homeId);
+      return { profile, settings: { ...settings, notification_prefs: settings.notification_prefs ?? {} }, challenge, group, tasks: tasksOf(gid), groups, home, extraTasks };
     },
     async updateProfile(patch) {
       const id = await me();
@@ -215,7 +215,7 @@ export function createSupabaseApi(): Api {
       return must<string>(await sb.rpc("regenerate_invite", { gid: groupId }));
     },
     async getMembers(groupId) {
-      const [rows, starts] = await Promise.all([
+      const [rows, starts, grp] = await Promise.all([
         sb
           .from("group_members")
           .select("user_id, role, joined_at")
@@ -227,7 +227,22 @@ export function createSupabaseApi(): Api {
           .select("*")
           .eq("group_id", groupId)
           .then((r) => must<Pick<Challenge, "user_id" | "start_date" | "skip_tasks">[]>(r)),
+        sb
+          .from("groups")
+          .select("start_date")
+          .eq("id", groupId)
+          .maybeSingle()
+          .then((r) => must<{ start_date: string } | null>(r)),
       ]);
+      // people whose challenge lives in another squad count here from the day they joined
+      const joinedDay = (iso: string) => {
+        const d = new Date(iso);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      };
+      const sideStart = (joined: string) => {
+        const j = joinedDay(joined);
+        return grp && grp.start_date > j ? grp.start_date : j;
+      };
       const startMap = new Map(starts.map((s) => [s.user_id, s.start_date]));
       const skipMap = new Map(starts.map((s) => [s.user_id, s.skip_tasks ?? []]));
       const profiles = await profilesById(rows.map((r) => r.user_id));
@@ -237,7 +252,7 @@ export function createSupabaseApi(): Api {
           role: r.role,
           joined_at: r.joined_at,
           profile: profiles.get(r.user_id) ?? unknownProfile(r.user_id),
-          start_date: startMap.get(r.user_id) ?? null,
+          start_date: startMap.get(r.user_id) ?? sideStart(r.joined_at),
           skip_tasks: skipMap.get(r.user_id) ?? [],
         }),
       );

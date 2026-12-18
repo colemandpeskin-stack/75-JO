@@ -16,7 +16,7 @@ import { diffDays, formatDate, formatLong } from "@/lib/dates";
 import type { DailyLog, RushPass } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { useDay } from "./use-day";
-import { Checklist, ProteinCard, ReadingCard, SleepWeightCard, StudyCard, WaterCard } from "./trackers";
+import { Checklist, SquadGoalsCard, ProteinCard, ReadingCard, SleepWeightCard, StudyCard, WaterCard } from "./trackers";
 import { CrownCard, WheelCard, useAwards } from "@/components/badges/awards";
 import { PERKS } from "@/lib/challenge";
 import { JoCard } from "./jo";
@@ -38,8 +38,9 @@ export function TodayView() {
 
 function DayView({ date, start }: { date: string; start: string }) {
   const { api, me, today, phase } = useApp();
-  const skip = me.challenge?.skip_tasks ?? [];
-  const on = (k: string) => tracks(skip, k);
+  const skip = [...(me.challenge?.skip_tasks ?? []), ...(me.home.group?.skip_tasks ?? [])];
+  // show a tracker if your own plan or any of your other squads tracks it
+  const on = (k: string) => tracks(skip, k) || me.groups.some((g) => g.id !== me.home.group?.id && tracks(g.skip_tasks, k));
   const day = useDay(date);
   const awards = useAwards();
   const [history, setHistory] = React.useState<DailyLog[]>([]);
@@ -143,6 +144,7 @@ function DayView({ date, start }: { date: string; start: string }) {
       {isToday && awards && (awards.wheel.canSpin || awards.wheel.mySpin) && <WheelCard data={awards} />}
 
       <Checklist day={day} />
+      <SquadGoalsCard day={day} />
       {(on("workout1") || on("workout2")) && <WorkoutsCard day={day} date={date} />}
       {on("water") && <WaterCard day={day} />}
       {on("protein") && <ProteinCard day={day} date={date} />}

@@ -183,7 +183,7 @@ function recompute(db: DemoDB, date: string) {
   const hasJournal = !!journal && (journal.body.trim().length > 0 || Object.keys(journal.prompts).length > 0);
   const hasPhoto = db.photos.some((p) => p.log_date === date);
   const perks = (db.spins ?? []).filter((x) => x.applies_on === date && x.target_id === DEMO_USER_ID).map((x) => x.perk);
-  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks, bonus: bonusFor(perks), skip: db.challenges.find((c) => c.user_id === DEMO_USER_ID)?.skip_tasks });
+  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks, bonus: bonusFor(perks), skip: [...(db.challenges.find((c) => c.user_id === DEMO_USER_ID)?.skip_tasks ?? []), ...(db.group?.skip_tasks ?? [])] });
   Object.assign(log, {
     protein_g: protein,
     workout_count: workouts.length,
@@ -514,7 +514,8 @@ export function createDemoApi(): Api {
         challenge: myChallenge(),
         group: d.group,
         tasks: d.tasks,
-        groups: d.group ? [{ id: d.group.id, name: d.group.name, avatar_url: d.group.avatar_url }] : [],
+        groups: d.group ? [d.group] : [],
+        extraTasks: [],
         home: { group: d.group, tasks: d.tasks },
       })),
     setActiveGroup: (groupId) =>

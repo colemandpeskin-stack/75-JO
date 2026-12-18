@@ -16,11 +16,17 @@ export function PlanPicker({
   onChange,
   hidden = [],
   disabled,
+  fullLabel = "Full 75 JO",
+  customLabel = "Pick my own",
+  fullText,
 }: {
   skip: string[];
   onChange: (skip: string[]) => void;
   hidden?: readonly string[];
   disabled?: boolean;
+  fullLabel?: string;
+  customLabel?: string;
+  fullText?: string;
 }) {
   const [mode, setMode] = React.useState<"full" | "custom">(skip.length ? "custom" : "full");
   const coreOn = CORE_KEYS.filter((k) => !skip.includes(k)).length;
@@ -43,15 +49,15 @@ export function PlanPicker({
           if (m === "full") onChange([]);
         }}
         options={[
-          { value: "full", label: "Full 75 JO" },
-          { value: "custom", label: "Pick my own" },
+          { value: "full", label: fullLabel },
+          { value: "custom", label: customLabel },
         ]}
         className="mb-5"
       />
       {mode === "full" ? (
         <div className="rounded-2xl border border-volt/30 bg-volt/5 p-4 text-sm">
-          <p className="font-semibold">All 10 core rules + lifestyle goals</p>
-          <p className="mt-1 text-muted">The whole challenge. Miss a core rule and the day doesn&apos;t count.</p>
+          <p className="font-semibold">{fullText ?? "All 10 core rules + lifestyle goals"}</p>
+          {!fullText && <p className="mt-1 text-muted">The whole challenge. Miss a core rule and the day doesn&apos;t count.</p>}
         </div>
       ) : (
         <>
