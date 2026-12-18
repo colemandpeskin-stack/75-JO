@@ -337,7 +337,7 @@ export function Onboarding() {
 
         {step === 5 && flex && (
           <>
-            <Heading title="How it works" body={`${groupLabel || "Your squad"} is a points leaderboard, no checklist and no end date. Log your workouts, work and habits and the points add up.`} />
+            <Heading title="Level Up" body={`${groupLabel || "Your squad"} plays Level Up: no checklist and no end date. Everyone starts at Level 1. Log your workouts, work, reading, sleep and habits to earn XP and level up.`} />
             <HowPoints />
             <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-4">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[#2cf58b]" />

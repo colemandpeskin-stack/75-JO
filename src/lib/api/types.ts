@@ -160,6 +160,9 @@ export interface DailyLog {
   jo_count: number;
   /** Side squads: rate your eating today, 1–5. */
   nutrition_rating?: number | null;
+  /** Level Up: went to bed (the night before) and woke up, "HH:MM". */
+  bedtime?: string | null;
+  wake_time?: string | null;
   /** when lift + cardio + work were all done (crown timing), written by the server */
   trio_done_at?: string | null;
   trio_local_sec?: number | null;
@@ -198,6 +201,8 @@ export type LogPatch = Partial<
     | "study_min"
     | "jo_count"
     | "nutrition_rating"
+    | "bedtime"
+    | "wake_time"
     | "sleep_hours"
     | "creatine"
     | "bed_made"
@@ -355,6 +360,7 @@ export interface PointRow {
   reading: number;
   bed: number;
   nutrition: number;
+  sleep: number;
   total: number;
 }
 

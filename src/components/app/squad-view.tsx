@@ -60,7 +60,7 @@ export function SquadView() {
       <div className="flex items-center gap-3">
         <Avatar name={g.name} src={g.avatar_url} size={56} />
         <div>
-          <Eyebrow>Squad · {members.length} members</Eyebrow>
+          <Eyebrow>{g.flex ? "Level Up" : "Squad"} · {members.length} members</Eyebrow>
           <SquadSwitcher />
         </div>
       </div>
@@ -394,7 +394,11 @@ function SquadSwitcher() {
                 <Avatar name={x.name} src={x.avatar_url} size={40} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{x.name}</p>
-                  {x.id === homeId && <p className="text-xs text-muted">Home squad · your challenge</p>}
+                  {x.id === homeId ? (
+                    <p className="text-xs text-muted">Home squad{x.flex ? " · Level Up" : " · your challenge"}</p>
+                  ) : (
+                    x.flex && <p className="text-xs text-muted">Level Up · XP leaderboard</p>
+                  )}
                 </div>
                 {x.id === g.id && <Check className="size-5 text-volt" />}
               </button>

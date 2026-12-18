@@ -300,7 +300,7 @@ export function createSupabaseApi(): Api {
     },
     async groupPoints(groupId) {
       const rows = must<PointRow[]>(await sb.rpc("group_points", { gid: groupId }));
-      return rows.map((r) => ({ ...r, fitness: +r.fitness, work: +r.work, reading: +r.reading, bed: +r.bed, nutrition: +r.nutrition, total: +r.total }));
+      return rows.map((r) => ({ ...r, fitness: +r.fitness, work: +r.work, reading: +r.reading, bed: +r.bed, nutrition: +r.nutrition, sleep: +r.sleep, total: +r.total }));
     },
     async groupDayStats(groupId) {
       const rows = must<DayStat[]>(await sb.rpc("group_day_stats", { gid: groupId }));

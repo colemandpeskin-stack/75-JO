@@ -607,7 +607,8 @@ export function createDemoApi(): Api {
             const reading = Math.min(6, Math.floor(s.pages / 5));
             const bed = s.completion > 60 ? 3 : 0;
             const nutrition = Math.max(1, Math.round((s.completion / 100) * 5));
-            return { user_id: s.user_id, log_date: s.log_date, fitness, work, reading, bed, nutrition, total: fitness + work + reading + bed + nutrition };
+            const sleep = Math.round((s.completion / 100) * 8);
+            return { user_id: s.user_id, log_date: s.log_date, fitness, work, reading, bed, nutrition, sleep, total: fitness + work + reading + bed + nutrition + sleep };
           }),
         ...d.logs.map((l) => ({
           user_id: DEMO_USER_ID,
@@ -618,6 +619,9 @@ export function createDemoApi(): Api {
             pages: l.pages_read,
             bedWithPhoto: l.bed_made && !!l.proofs?.bed,
             nutritionRating: l.nutrition_rating ?? null,
+            sleepHours: l.sleep_hours,
+            bedtime: l.bedtime,
+            wake: l.wake_time,
           }),
         })),
       ]),

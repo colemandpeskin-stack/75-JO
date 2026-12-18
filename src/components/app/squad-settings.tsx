@@ -218,8 +218,8 @@ export function SquadSettings() {
 
       {g.flex ? (
         <Card className="space-y-3">
-          <SectionTitle>How points work</SectionTitle>
-          <p className="text-sm text-muted">No checklist and no end date. Everyone earns points for what they log, counted from the day they joined.</p>
+          <SectionTitle>Level Up · how XP works</SectionTitle>
+          <p className="text-sm text-muted">No checklist and no end date. Everyone starts at Level 1 and earns XP for what they log, counted from the day they joined.</p>
           <HowPoints />
         </Card>
       ) : (
