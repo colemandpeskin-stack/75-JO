@@ -121,7 +121,7 @@ export function AppProvider({ children, requireOnboarded = true }: { children: R
     me,
     today,
     tz,
-    phase: challengePhase(start, today),
+    phase: me.home.group?.flex ? (today < start ? "upcoming" : "active") : challengePhase(start, today),
     day: dayNumber(start, today),
     isAdmin: !!me.group && me.group.admin_id === session.userId,
     refresh: load,

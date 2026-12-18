@@ -6,6 +6,7 @@ import { ArrowLeft, Bird, Camera, Lock, LogOut, Plus, RefreshCw, ShieldCheck, Tr
 import { useApp } from "./app-provider";
 import { InviteCard } from "./squad-view";
 import { PlanPicker } from "./plan-picker";
+import { HowPoints } from "@/components/squad/points";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -159,6 +160,7 @@ export function SquadSettings() {
         </Card>
       )}
 
+      {!g.flex && (
       <Card className="space-y-4">
         <SectionTitle action={started && <Lock className="size-4 text-muted" />}>Challenge dates</SectionTitle>
         <Field label="Start date" hint={started ? "Locked — the challenge has started." : `Ends ${formatDate(endDate(start), { month: "long", day: "numeric" })}`}>
@@ -170,6 +172,7 @@ export function SquadSettings() {
           </Button>
         )}
       </Card>
+      )}
 
       {!g.flex && (
         <>
@@ -213,6 +216,14 @@ export function SquadSettings() {
         </>
       )}
 
+      {g.flex ? (
+        <Card className="space-y-3">
+          <SectionTitle>How points work</SectionTitle>
+          <p className="text-sm text-muted">No checklist and no end date. Everyone earns points for what they log, counted from the day they joined.</p>
+          <HowPoints />
+        </Card>
+      ) : (
+        <>
       <Card className="space-y-3">
         <SectionTitle action={locked && <Lock className="size-4 text-muted" />}>{g.flex ? "Squad goals" : "Lifestyle goals"}</SectionTitle>
         <p className="text-sm text-muted">
@@ -273,6 +284,8 @@ export function SquadSettings() {
           </div>
         )}
       </Card>
+        </>
+      )}
 
       <Card className="p-0">
         <div className="px-5 pt-5">

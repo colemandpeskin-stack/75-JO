@@ -46,7 +46,7 @@ export const WORKOUT_ICON: Record<WorkoutType, React.ComponentType<{ className?:
 // Workouts
 // ---------------------------------------------------------------------
 export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: string; readOnly?: boolean }) {
-  const { api, tz } = useApp();
+  const { api, tz, me } = useApp();
   const toast = useToast();
   const [open, setOpen] = React.useState(false);
   const [preset, setPreset] = React.useState<{ name: string; exercises: Exercise[] } | null>(null);
@@ -101,7 +101,7 @@ export function WorkoutsCard({ day, date, readOnly }: { day: DayData; date: stri
         ))}
       </div>
       {day.workouts.length === 0 ? (
-        <p className="py-4 text-center text-sm text-muted">No sessions logged yet. One 45-min lift + one 45-min cardio.</p>
+        <p className="py-4 text-center text-sm text-muted">{me.home.group?.flex ? "No sessions logged yet. Every 10 minutes is a point." : "No sessions logged yet. One 45-min lift + one 45-min cardio."}</p>
       ) : (
         <ul className="space-y-2">
           {day.workouts.map((w) => {

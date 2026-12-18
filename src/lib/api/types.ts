@@ -158,6 +158,8 @@ export interface DailyLog {
   study_min: number;
   /** JO tally for the day. Not part of the score; the squad can see it. */
   jo_count: number;
+  /** Side squads: rate your eating today, 1–5. */
+  nutrition_rating?: number | null;
   /** when lift + cardio + work were all done (crown timing), written by the server */
   trio_done_at?: string | null;
   trio_local_sec?: number | null;
@@ -195,6 +197,7 @@ export type LogPatch = Partial<
     | "pages_read"
     | "study_min"
     | "jo_count"
+    | "nutrition_rating"
     | "sleep_hours"
     | "creatine"
     | "bed_made"
@@ -344,6 +347,17 @@ export interface CrownSpin {
   applies_on: string | null;
 }
 
+export interface PointRow {
+  user_id: string;
+  log_date: string;
+  fitness: number;
+  work: number;
+  reading: number;
+  bed: number;
+  nutrition: number;
+  total: number;
+}
+
 export interface DayStat {
   user_id: string;
   log_date: string;
@@ -430,6 +444,8 @@ export interface Api {
   addTask(groupId: string, label: string): Promise<void>;
   deleteTask(id: string): Promise<void>;
   groupDayStats(groupId: string): Promise<DayStat[]>;
+  /** Points leaderboard rows for a side squad (from the day each member joined). */
+  groupPoints(groupId: string): Promise<PointRow[]>;
   getCrowns(groupId: string): Promise<Crown[]>;
   getSpins(groupId: string): Promise<CrownSpin[]>;
   /** Wheel extras handed to me for a day, from any squad. */

@@ -7,6 +7,7 @@ import { useApp } from "./app-provider";
 import { ChirpLinkCard } from "@/components/chirps/chirps";
 import { BadgeBoard, CrownCard, WheelCard, useAwards } from "@/components/badges/awards";
 import { WrappedCard } from "@/components/wrapped/wrapped";
+import { PointsBoard } from "@/components/squad/points";
 import { crownLevel, crownStreak } from "@/lib/crowns";
 import { Card, Eyebrow, SectionTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -54,20 +55,36 @@ export function SquadView() {
   const doneToday = rows.filter((r) => r.s.todayComplete).length;
   const g = me.group;
 
+  const header = (
+    <header className="flex items-start justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <Avatar name={g.name} src={g.avatar_url} size={56} />
+        <div>
+          <Eyebrow>Squad · {members.length} members</Eyebrow>
+          <SquadSwitcher />
+        </div>
+      </div>
+      <Link href="/squad/settings" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface" aria-label="Squad settings">
+        <Settings className="size-5" />
+      </Link>
+    </header>
+  );
+
+  // side squads: an open-ended points leaderboard instead of the 75 JO board
+  if (g.flex) {
+    return (
+      <div className="space-y-4 stagger">
+        {header}
+        <PointsBoard group={g} />
+        <SquadPhotos />
+        <InviteCard />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 stagger">
-      <header className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Avatar name={g.name} src={g.avatar_url} size={56} />
-          <div>
-            <Eyebrow>Squad · {members.length} members</Eyebrow>
-            <SquadSwitcher />
-          </div>
-        </div>
-        <Link href="/squad/settings" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface" aria-label="Squad settings">
-          <Settings className="size-5" />
-        </Link>
-      </header>
+      {header}
 
       <Card className="flex items-center justify-between p-4">
         <div>

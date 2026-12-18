@@ -10,7 +10,8 @@ import { Field, Input, Textarea } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { Segmented } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
-import { CORE_RULES, LIFESTYLE_GOALS, PLAN_LABELS, endDate, isFullPlan, type PlanKey } from "@/lib/challenge";
+import { CORE_RULES, LIFESTYLE_GOALS, endDate, isFullPlan } from "@/lib/challenge";
+import { HowPoints } from "@/components/squad/points";
 import { addDays, detectTimeZone, formatDate, formatLong } from "@/lib/dates";
 import { compressImage } from "@/lib/image";
 import type { GroupPreview } from "@/lib/api/types";
@@ -107,10 +108,6 @@ export function Onboarding() {
   const visible = STEPS.map((_, i) => i).filter((i) => !hiddenSteps.includes(i));
   const next = () => setStep((s) => visible.find((i) => i > s) ?? s);
   const back = () => setStep((s) => [...visible].reverse().find((i) => i < s) ?? 0);
-  const squadGoals = [
-    ...(Object.keys(PLAN_LABELS) as PlanKey[]).filter((k) => !(me.home.group?.skip_tasks ?? []).includes(k)).map((k) => `${PLAN_LABELS[k].emoji} ${PLAN_LABELS[k].label}`),
-    ...me.home.tasks.map((t) => t.label),
-  ];
 
   const saveProfile = () =>
     run(async () => {
@@ -340,18 +337,8 @@ export function Onboarding() {
 
         {step === 5 && flex && (
           <>
-            <Heading title={`${groupLabel || "Squad"} goals`} body="Your squad sets these and can change them any time. A day counts when every goal is done." />
-            {squadGoals.length ? (
-              <ul className="space-y-2">
-                {squadGoals.map((label) => (
-                  <li key={label} className="rounded-2xl border border-line bg-surface p-4 font-semibold">
-                    {label}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-muted">No goals yet. Your squad admin adds them in squad settings.</p>
-            )}
+            <Heading title="How it works" body={`${groupLabel || "Your squad"} is a points leaderboard, no checklist and no end date. Log your workouts, work and habits and the points add up.`} />
+            <HowPoints />
             <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-4">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[#2cf58b]" />
               <span className="text-sm">I&apos;m in.</span>

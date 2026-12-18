@@ -6,6 +6,7 @@
 import { addDays, ageOn, detectTimeZone, todayInTz, zonedToIso } from "../dates";
 import { PERK_KEYS, STUDY_TARGET, bonusFor, evaluateDay, isCardio, isLift, workoutChecks } from "../challenge";
 import { wheelSpinDay, weekStanding } from "../wheel";
+import { dayPoints } from "../points";
 import { generateSplit } from "../coach";
 import { blobToDataUrl, compressImage } from "../image";
 import { uid } from "../utils";
@@ -596,6 +597,30 @@ export function createDemoApi(): Api {
         d.tasks.push({ id: uid(), group_id: groupId, label, sort: d.tasks.length });
       }),
     deleteTask: (id) => mutate((d) => void (d.tasks = d.tasks.filter((t) => t.id !== id))),
+    groupPoints: () =>
+      read((d) => [
+        ...d.friendStats
+          .filter((s) => d.members.some((m) => m.user_id === s.user_id))
+          .map((s) => {
+            const fitness = Math.min(12, Math.floor(s.workout_minutes / 10));
+            const work = Math.round((s.completion / 100) * 10);
+            const reading = Math.min(6, Math.floor(s.pages / 5));
+            const bed = s.completion > 60 ? 3 : 0;
+            const nutrition = Math.max(1, Math.round((s.completion / 100) * 5));
+            return { user_id: s.user_id, log_date: s.log_date, fitness, work, reading, bed, nutrition, total: fitness + work + reading + bed + nutrition };
+          }),
+        ...d.logs.map((l) => ({
+          user_id: DEMO_USER_ID,
+          log_date: l.log_date,
+          ...dayPoints({
+            workouts: d.workouts.filter((w) => w.log_date === l.log_date),
+            study_min: l.study_min,
+            pages: l.pages_read,
+            bedWithPhoto: l.bed_made && !!l.proofs?.bed,
+            nutritionRating: l.nutrition_rating ?? null,
+          }),
+        })),
+      ]),
     groupDayStats: () =>
       read((d) => [
         ...d.friendStats.filter((s) => d.members.some((m) => m.user_id === s.user_id)),

@@ -10,7 +10,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { fireConfetti, haptic } from "@/components/ui/motion";
 import { BADGES, TIER_STYLE, computeAwards, type BadgeResult, type MemberAwards } from "@/lib/badges";
-import type { Crown, CrownSpin, DayStat, Member } from "@/lib/api/types";
+import type { Crown, CrownSpin, DayStat, Group, Member } from "@/lib/api/types";
 import { cn, errorMessage } from "@/lib/utils";
 import { CHALLENGE_DAYS, PERKS, PERK_KEYS } from "@/lib/challenge";
 import { latestWheelWeek, localClock, raceWeek, weekStanding } from "@/lib/wheel";
@@ -47,10 +47,12 @@ export interface AwardsData {
   reload: () => Promise<void>;
 }
 
-export function useAwards(): AwardsData | null {
+/** Crowns, wheel and badges for a 75 JO squad (default: the squad you're viewing). Side squads have none. */
+export function useAwards(group?: Group | null): AwardsData | null {
   const { api, me, today, session } = useApp();
   const [raw, setRaw] = React.useState<{ members: Member[]; stats: DayStat[]; crowns: Crown[]; spins: CrownSpin[] } | null>(null);
-  const g = me.group;
+  const picked = group === undefined ? me.group : group;
+  const g = picked?.flex ? null : picked;
 
   const reload = React.useCallback(async () => {
     if (!g) return;
@@ -590,8 +592,8 @@ export function BadgeGrid({ results }: { results: BadgeResult[] }) {
 
 /** My badges, for the Me page. */
 export function MyBadges() {
-  const { session } = useApp();
-  const data = useAwards();
+  const { session, me } = useApp();
+  const data = useAwards(me.home.group);
   const mine = data?.awards.find((a) => a.userId === session.userId);
   if (!mine) return null;
   return (
@@ -611,7 +613,7 @@ const unlockKey = (u: Unlock) => (u.kind === "badge" ? u.r.def.id : u.kind === "
 
 export function AwardWatcher() {
   const { session, me, today } = useApp();
-  const data = useAwards();
+  const data = useAwards(me.home.group);
   const [queue, setQueue] = React.useState<Unlock[]>([]);
   const seenKey = `lockin-badges-seen:${session.userId}`;
   const crownKey = `lockin-crown-seen:${session.userId}`;
@@ -647,7 +649,7 @@ export function AwardWatcher() {
   }, [data, session.userId, seenKey, crownKey, wheelKey, today]);
 
   const current = queue[0];
-  return current && me.group ? <UnlockModal key={unlockKey(current)} u={current} onClose={() => setQueue((q) => q.slice(1))} /> : null;
+  return current && me.home.group ? <UnlockModal key={unlockKey(current)} u={current} onClose={() => setQueue((q) => q.slice(1))} /> : null;
 }
 
 function UnlockModal({ u, onClose }: { u: Unlock; onClose: () => void }) {
@@ -665,11 +667,12 @@ function UnlockModal({ u, onClose }: { u: Unlock; onClose: () => void }) {
   }, []);
 
   async function share() {
-    if (!me.group || u.kind === "wheel") return;
+    const home = me.home.group;
+    if (!home || u.kind === "wheel") return;
     setSharing(true);
     try {
       await api.createPost({
-        group_id: me.group.id,
+        group_id: home.id,
         kind: "achievement",
         body: u.kind === "crown" ? "👑 First to finish lift, cardio and an hour of work today." : `${u.r.def.emoji} Unlocked "${u.r.def.name}": ${u.r.def.desc.toLowerCase()}.`,
         meta: u.kind === "crown" ? { crown: true } : { badge: u.r.def.id },

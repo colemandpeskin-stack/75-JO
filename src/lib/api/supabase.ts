@@ -2,7 +2,8 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { getBrowserSupabase } from "../supabase/client";
 import { uid as newId } from "../utils";
-import type { Crown, CrownSpin,
+import type {
+  PointRow, Crown, CrownSpin,
   Api,
   AppNotification,
   Challenge,
@@ -296,6 +297,10 @@ export function createSupabaseApi(): Api {
     },
     async giveCrownPerk(week, targetId) {
       return must<string>(await sb.rpc("give_crown_perk", { p_week: week, p_target: targetId }));
+    },
+    async groupPoints(groupId) {
+      const rows = must<PointRow[]>(await sb.rpc("group_points", { gid: groupId }));
+      return rows.map((r) => ({ ...r, fitness: +r.fitness, work: +r.work, reading: +r.reading, bed: +r.bed, nutrition: +r.nutrition, total: +r.total }));
     },
     async groupDayStats(groupId) {
       const rows = must<DayStat[]>(await sb.rpc("group_day_stats", { gid: groupId }));
