@@ -355,7 +355,8 @@ export interface CrownSpin {
 export interface PointRow {
   user_id: string;
   log_date: string;
-  fitness: number;
+  lift: number;
+  cardio: number;
   work: number;
   reading: number;
   bed: number;

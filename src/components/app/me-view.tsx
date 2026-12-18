@@ -59,6 +59,7 @@ export function MeView() {
   }
 
   const started = !!me.challenge && me.challenge.start_date <= today;
+  const game = !!me.group?.flex; // viewing a Level Up squad: hide the 75 JO stuff
 
   return (
     <div className="space-y-4 stagger">
@@ -84,7 +85,7 @@ export function MeView() {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {!game && (<div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
           { href: "/recap", icon: Trophy, label: "Recap" },
           { href: "/diet", icon: Utensils, label: "Diet guide" },
@@ -95,9 +96,9 @@ export function MeView() {
             <Icon className="size-4 text-volt" /> {label}
           </Link>
         ))}
-      </div>
+      </div>)}
 
-      <MyBadges />
+      {!game && <MyBadges />}
 
       <Card className="space-y-4">
         <SectionTitle>Profile</SectionTitle>
@@ -121,15 +122,15 @@ export function MeView() {
         </Button>
       </Card>
 
-      <Card>
+      {!game && (<Card>
         <SectionTitle>Daily targets</SectionTitle>
         <TargetsFields value={targets} onChange={setTargets} skip={[...(me.challenge?.skip_tasks ?? []), ...(me.home.group?.skip_tasks ?? [])]} />
         <Button size="sm" className="mt-4" loading={busy === "targets"} onClick={() => run("targets", () => api.updateSettings({ ...targets }))}>
           Save targets
         </Button>
-      </Card>
+      </Card>)}
 
-      {me.challenge && !me.home.group?.flex && (
+      {me.challenge && !me.home.group?.flex && !game && (
         <Card id="plan">
           <SectionTitle>Your plan</SectionTitle>
           {started ? (
@@ -164,7 +165,7 @@ export function MeView() {
         </Card>
       )}
 
-      <Link href="/progress?tab=photos#transformation" className="block">
+      {!game && (<Link href="/progress?tab=photos#transformation" className="block">
         <Card className="flex items-center gap-4 transition hover:border-volt/50">
           <Camera className="size-6 shrink-0 text-volt" />
           <div className="min-w-0 flex-1">
@@ -177,13 +178,13 @@ export function MeView() {
           </div>
           <span className="text-dim">›</span>
         </Card>
-      </Link>
+      </Link>)}
 
       <Card className="space-y-4">
-        <SectionTitle>Challenge & private details</SectionTitle>
-        <Field label="My start date" hint={started ? `Locked — your 75 is underway. Ends ${formatDate(endDate(start))}.` : `Ends ${formatDate(endDate(start))}`}>
+        <SectionTitle>{game ? "Private details" : "Challenge & private details"}</SectionTitle>
+        {!game && (<Field label="My start date" hint={started ? `Locked — your 75 is underway. Ends ${formatDate(endDate(start))}.` : `Ends ${formatDate(endDate(start))}`}>
           <Input type="date" value={start} disabled={started} min={today} onChange={(e) => setStart(e.target.value)} />
-        </Field>
+        </Field>)}
         <Field label="Birthdate" hint="Private. Only used for rush pass eligibility (21+).">
           <Input type="date" value={birthdate} max={today} onChange={(e) => setBirthdate(e.target.value)} />
         </Field>

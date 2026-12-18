@@ -1,21 +1,27 @@
 import type { Workout } from "./api/types";
+import { isLift } from "./challenge";
 
-/** Level Up mode (side squads, e.g. a hometown group): every point is XP. Mirrors public.points_calc(). */
-export const POINT_RULES = [
-  { key: "fitness", emoji: "💪", label: "Fitness", rule: "1 XP per 10 min of any workout", max: 12 },
-  { key: "work", emoji: "🧠", label: "Productive work", rule: "1 XP per 15 min", max: 12 },
-  { key: "reading", emoji: "📖", label: "Reading", rule: "1 XP per 5 pages", max: 6 },
-  { key: "sleep", emoji: "😴", label: "Sleep", rule: "Bed by 10pm / 11pm / midnight: 3 / 2 / 1 · up by 6 / 7 / 8am: 3 / 2 / 1 · 7+ hrs: 2", max: 8 },
-  { key: "bed", emoji: "🛏️", label: "Bed made", rule: "3 XP with a photo", max: 3 },
-  { key: "nutrition", emoji: "🥗", label: "Nutrition", rule: "Rate your eating 1–5, that's your XP", max: 5 },
+/**
+ * Level Up mode (side squads, e.g. a hometown group): a game, not a challenge.
+ * No caps and no daily goal: everything you log is XP. Mirrors public.points_calc().
+ */
+export const XP_RULES = [
+  { key: "lift", emoji: "🏋️", label: "Lifts", rule: "1 XP per minute" },
+  { key: "cardio", emoji: "🏃", label: "Cardio & sports", rule: "1 XP per minute" },
+  { key: "work", emoji: "🧠", label: "Productivity", rule: "1 XP per 2 minutes of focused work" },
+  { key: "reading", emoji: "📖", label: "Reading", rule: "2 XP per page" },
+  { key: "bed", emoji: "🛏️", label: "Bed made", rule: "25 XP with a photo" },
+  { key: "nutrition", emoji: "🥗", label: "Nutrition", rule: "Rate your eating: 10 XP per star" },
+  { key: "sleep", emoji: "😴", label: "Sleep", rule: "Bed by 10pm / 11pm / midnight: 30 / 20 / 10 · up by 6 / 7 / 8am: 30 / 20 / 10 · 7+ hrs: 20" },
 ] as const;
-export const DAILY_MAX = POINT_RULES.reduce((a, r) => a + r.max, 0); // 46
 
-export type PointKey = (typeof POINT_RULES)[number]["key"];
-export type Points = Record<PointKey, number> & { total: number };
+export type XpKey = (typeof XP_RULES)[number]["key"];
+export type Xp = Record<XpKey, number> & { total: number };
 
-export function dayPoints(input: {
-  workouts: Pick<Workout, "duration_min">[];
+export const emptyXp = (): Xp => ({ lift: 0, cardio: 0, work: 0, reading: 0, bed: 0, nutrition: 0, sleep: 0, total: 0 });
+
+export function dayXp(input: {
+  workouts: Pick<Workout, "duration_min" | "type">[];
   study_min: number;
   pages: number;
   bedWithPhoto: boolean;
@@ -23,15 +29,15 @@ export function dayPoints(input: {
   sleepHours?: number | null;
   bedtime?: string | null;
   wake?: string | null;
-}): Points {
-  const mins = input.workouts.reduce((a, w) => a + w.duration_min, 0);
-  const fitness = Math.min(12, Math.floor(mins / 10));
-  const work = Math.min(12, Math.floor((input.study_min || 0) / 15));
-  const reading = Math.min(6, Math.floor((input.pages || 0) / 5));
-  const bed = input.bedWithPhoto ? 3 : 0;
-  const nutrition = Math.max(0, Math.min(5, input.nutritionRating ?? 0));
+}): Xp {
+  const lift = input.workouts.filter((w) => isLift(w.type)).reduce((a, w) => a + w.duration_min, 0);
+  const cardio = input.workouts.filter((w) => !isLift(w.type)).reduce((a, w) => a + w.duration_min, 0);
+  const work = Math.floor(Math.max(0, input.study_min || 0) / 2);
+  const reading = Math.max(0, input.pages || 0) * 2;
+  const bed = input.bedWithPhoto ? 25 : 0;
+  const nutrition = Math.max(0, Math.min(5, input.nutritionRating ?? 0)) * 10;
   const sleep = sleepXp(input.bedtime, input.wake, input.sleepHours);
-  return { fitness, work, reading, bed, nutrition, sleep, total: fitness + work + reading + bed + nutrition + sleep };
+  return { lift, cardio, work, reading, bed, nutrition, sleep, total: lift + cardio + work + reading + bed + nutrition + sleep };
 }
 
 const toMin = (t: string) => {
@@ -44,13 +50,13 @@ export function sleepXp(bedtime?: string | null, wake?: string | null, hours?: n
   let xp = 0;
   if (bedtime) {
     const bm = (toMin(bedtime) - 720 + 1440) % 1440; // minutes after noon
-    xp += bm <= 600 ? 3 : bm <= 660 ? 2 : bm <= 720 ? 1 : 0;
+    xp += bm <= 600 ? 30 : bm <= 660 ? 20 : bm <= 720 ? 10 : 0;
   }
   if (wake) {
     const wm = toMin(wake);
-    xp += wm <= 360 ? 3 : wm <= 420 ? 2 : wm <= 480 ? 1 : 0;
+    xp += wm <= 360 ? 30 : wm <= 420 ? 20 : wm <= 480 ? 10 : 0;
   }
-  if ((hours ?? 0) >= 7) xp += 2;
+  if ((hours ?? 0) >= 7) xp += 20;
   return xp;
 }
 
@@ -60,11 +66,11 @@ export function hoursBetween(bedtime: string, wake: string) {
   return Math.round((d / 60) * 4) / 4;
 }
 
-/** XP needed to reach a level: L2 at 50, L3 at 150, L4 at 300, … each level takes 50 more than the last. */
-export const xpForLevel = (level: number) => (50 * level * (level - 1)) / 2;
+/** Total XP needed to reach a level: L2 at 500, L3 at 1,500, L4 at 3,000 … each level takes 500 more than the last. */
+export const xpForLevel = (level: number) => 250 * level * (level - 1);
 
-const TITLES = ["Rookie", "Rookie", "Grinder", "Grinder", "Locked In", "Locked In", "Machine", "Machine", "Elite", "Elite", "Legend"];
-export const levelTitle = (level: number) => TITLES[Math.min(level, TITLES.length - 1)];
+const TITLES = ["Rookie", "Rookie", "Rookie", "Grinder", "Grinder", "Locked In", "Locked In", "Machine", "Machine", "Elite", "Elite", "Legend"];
+export const levelTitle = (level: number) => (level >= 20 ? "Mythic" : TITLES[Math.min(level, TITLES.length - 1)]);
 
 /** Everyone starts at Level 1. */
 export function levelFor(xp: number) {

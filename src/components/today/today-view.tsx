@@ -16,7 +16,7 @@ import { diffDays, formatDate, formatLong } from "@/lib/dates";
 import type { DailyLog, RushPass } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { useDay } from "./use-day";
-import { PointsToday, SidePointsCard } from "@/components/squad/points";
+import { LevelUpView } from "@/components/squad/points";
 import { Checklist, ProteinCard, ReadingCard, SleepWeightCard, StudyCard, WaterCard } from "./trackers";
 import { CrownCard, WheelCard, useAwards } from "@/components/badges/awards";
 import { PERKS } from "@/lib/challenge";
@@ -27,53 +27,23 @@ export function TodayView() {
   const { me, today, phase } = useApp();
   const params = useSearchParams();
   const start = me.challenge?.start_date ?? me.group?.start_date ?? today;
-  const open = !!me.home.group?.flex; // side-squad home: no end date
+  const open = !!me.group?.flex; // viewing a Level Up squad: a game, no end date
   const end = endDate(start);
   const lastLoggable = open || today < end ? today : end;
   const requested = params.get("date");
   const date = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested >= start && requested <= lastLoggable ? requested : lastLoggable;
 
   if (!me.challenge) return <NoChallenge />;
+  if (open) return <LevelUpView key={`${me.group?.id}-${date}`} date={date} />;
   if (phase === "upcoming") return <Upcoming start={start} />;
-  if (open) return <PointsDayView key={date} date={date} />;
   return <DayView key={date} date={date} start={start} />;
-}
-
-/** Today for people whose home squad is a side squad: points, not a checklist. */
-function PointsDayView({ date }: { date: string }) {
-  const { today } = useApp();
-  const day = useDay(date);
-  if (day.loading) return <FullPageSpinner />;
-  return (
-    <div className="space-y-4 stagger">
-      {date !== today && (
-        <Link href="/today" className="flex items-center gap-2 rounded-2xl border border-flame/30 bg-flame/10 px-4 py-3 text-sm font-semibold text-flame">
-          <ArrowLeft className="size-4" /> Editing {formatLong(date)} · back to today
-        </Link>
-      )}
-      <header className="flex items-start justify-between gap-4 animate-rise">
-        <div className="min-w-0">
-          <Eyebrow>{formatLong(date)}</Eyebrow>
-          <h1 className="mt-1 font-display text-[56px] font-black italic leading-[0.85]">{date === today ? "Today" : "That day"}</h1>
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <NotificationsButton />
-          <SaveBadge state={day.saveState} />
-        </div>
-      </header>
-      <PointsToday day={day} />
-      <WorkoutsCard day={day} date={date} />
-      <StudyCard day={day} />
-      <ReadingCard day={day} />
-    </div>
-  );
 }
 
 function DayView({ date, start }: { date: string; start: string }) {
   const { api, me, today, phase } = useApp();
   const skip = [...(me.challenge?.skip_tasks ?? []), ...(me.home.group?.skip_tasks ?? [])];
   // show a tracker if your own plan or any of your other squads tracks it
-  const on = (k: string) => tracks(skip, k) || me.groups.some((g) => g.id !== me.home.group?.id && tracks(g.skip_tasks, k));
+  const on = (k: string) => tracks(skip, k) || me.groups.some((g) => !g.flex && g.id !== me.home.group?.id && tracks(g.skip_tasks, k));
   const day = useDay(date);
   const awards = useAwards(me.home.group);
   const [history, setHistory] = React.useState<DailyLog[]>([]);
@@ -177,7 +147,6 @@ function DayView({ date, start }: { date: string; start: string }) {
       {isToday && awards && (awards.wheel.canSpin || awards.wheel.mySpin) && <WheelCard data={awards} />}
 
       <Checklist day={day} />
-      <SidePointsCard day={day} />
       {(on("workout1") || on("workout2")) && <WorkoutsCard day={day} date={date} />}
       {on("water") && <WaterCard day={day} />}
       {on("protein") && <ProteinCard day={day} date={date} />}
@@ -197,7 +166,7 @@ function DayView({ date, start }: { date: string; start: string }) {
           }}
         />
       )}
-      {!me.group?.flex && <GroupSummary />}
+      <GroupSummary />
       <ExcuseCard day={day} />
     </div>
   );

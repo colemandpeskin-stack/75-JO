@@ -10,7 +10,7 @@ import { DailyQuote } from "./daily-quote";
 import { AwardWatcher } from "@/components/badges/awards";
 import { WrappedWatcher } from "@/components/wrapped/wrapped";
 
-const NAV = [
+const NAV_ALL = [
   { href: "/today", label: "Today", icon: Home },
   { href: "/progress", label: "Progress", icon: CalendarCheck2 },
   { href: "/coach", label: "Coach", icon: Sparkles },
@@ -22,6 +22,8 @@ const NAV = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { api, me, day, phase } = useApp();
+  const game = !!me.group?.flex; // Level Up squad: a game, separate from 75 JO
+  const NAV = game ? NAV_ALL.filter((n) => n.href !== "/progress" && n.href !== "/coach") : NAV_ALL;
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
   return (
@@ -29,8 +31,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {api.mode === "demo" && <DemoBanner />}
       <ReminderScheduler />
       <DailyQuote />
-      <AwardWatcher />
-      <WrappedWatcher />
+      {!game && <AwardWatcher />}
+      {!game && <WrappedWatcher />}
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-bg px-5 py-8 lg:flex">
         <Link href="/today" className="font-display text-3xl font-black tracking-tight">
@@ -56,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{me.group?.name ?? "No squad"}</p>
           <p className="mt-1 flex items-center gap-1.5 font-display text-2xl font-bold">
             <Flame className="size-5 text-flame" />
-            {phase === "upcoming" ? "Starts soon" : phase === "finished" ? "Complete" : `Day ${day}/75`}
+            {game ? "🎮 Level Up" : phase === "upcoming" ? "Starts soon" : phase === "finished" ? "Complete" : `Day ${day}/75`}
           </p>
         </div>
       </aside>
@@ -71,7 +73,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile bottom nav */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/85 backdrop-blur-xl lg:hidden" aria-label="Primary">
-        <div className="relative mx-auto grid max-w-lg grid-cols-6">
+        <div className="relative mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${NAV.length}, minmax(0, 1fr))` }}>
           {/* sliding indicator */}
           {NAV.some((n) => active(n.href)) && (
             <span

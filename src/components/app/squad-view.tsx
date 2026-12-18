@@ -70,13 +70,12 @@ export function SquadView() {
     </header>
   );
 
-  // side squads: an open-ended points leaderboard instead of the 75 JO board
+  // Level Up squads: an XP game, nothing from 75 JO
   if (g.flex) {
     return (
       <div className="space-y-4 stagger">
         {header}
         <PointsBoard group={g} />
-        <SquadPhotos />
         <InviteCard />
       </div>
     );

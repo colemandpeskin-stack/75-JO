@@ -6,7 +6,7 @@
 import { addDays, ageOn, detectTimeZone, todayInTz, zonedToIso } from "../dates";
 import { PERK_KEYS, STUDY_TARGET, bonusFor, evaluateDay, isCardio, isLift, workoutChecks } from "../challenge";
 import { wheelSpinDay, weekStanding } from "../wheel";
-import { dayPoints } from "../points";
+import { dayXp } from "../points";
 import { generateSplit } from "../coach";
 import { blobToDataUrl, compressImage } from "../image";
 import { uid } from "../utils";
@@ -602,18 +602,20 @@ export function createDemoApi(): Api {
         ...d.friendStats
           .filter((s) => d.members.some((m) => m.user_id === s.user_id))
           .map((s) => {
-            const fitness = Math.min(12, Math.floor(s.workout_minutes / 10));
-            const work = Math.round((s.completion / 100) * 10);
-            const reading = Math.min(6, Math.floor(s.pages / 5));
-            const bed = s.completion > 60 ? 3 : 0;
-            const nutrition = Math.max(1, Math.round((s.completion / 100) * 5));
-            const sleep = Math.round((s.completion / 100) * 8);
-            return { user_id: s.user_id, log_date: s.log_date, fitness, work, reading, bed, nutrition, sleep, total: fitness + work + reading + bed + nutrition + sleep };
+            const f = s.completion / 100;
+            const lift = Math.round(s.workout_minutes * 0.6);
+            const cardio = s.workout_minutes - lift;
+            const work = Math.round(f * 45);
+            const reading = s.pages * 2;
+            const bed = f > 0.6 ? 25 : 0;
+            const nutrition = Math.max(1, Math.round(f * 5)) * 10;
+            const sleep = Math.round(f * 8) * 10;
+            return { user_id: s.user_id, log_date: s.log_date, lift, cardio, work, reading, bed, nutrition, sleep, total: lift + cardio + work + reading + bed + nutrition + sleep };
           }),
         ...d.logs.map((l) => ({
           user_id: DEMO_USER_ID,
           log_date: l.log_date,
-          ...dayPoints({
+          ...dayXp({
             workouts: d.workouts.filter((w) => w.log_date === l.log_date),
             study_min: l.study_min,
             pages: l.pages_read,
