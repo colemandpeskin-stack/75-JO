@@ -21,9 +21,11 @@ import { ProofPhoto, useProofCapture } from "./proof";
 // Checklist
 // ---------------------------------------------------------------------
 export function Checklist({ day, readOnly }: { day: DayData; readOnly?: boolean }) {
-  const { tasks } = day.evaluation;
-  const core = tasks.filter((t) => t.group === "core");
-  const life = tasks.filter((t) => t.group === "lifestyle");
+  const { tasks, allRequired } = day.evaluation;
+  // side squads have no core standard: one list of goals, all required
+  const flat = allRequired || !tasks.some((t) => t.group === "core");
+  const core = flat ? tasks : tasks.filter((t) => t.group === "core");
+  const life = flat ? [] : tasks.filter((t) => t.group === "lifestyle");
   const proof = useProofCapture(day, day.date);
 
   function toggle(t: TaskStatus) {
@@ -51,11 +53,12 @@ export function Checklist({ day, readOnly }: { day: DayData; readOnly?: boolean 
     <Card className="p-0" id="checklist">
       {proof.element}
       <div className="flex items-center justify-between px-5 pt-5">
-        <h2 className="font-display text-lg font-bold">Core standard</h2>
+        <h2 className="font-display text-lg font-bold">{flat ? "Today's goals" : "Core standard"}</h2>
         <span className="text-xs font-semibold text-muted tabular">
           {core.filter((t) => t.done).length}/{core.length}
         </span>
       </div>
+      {flat && !core.length && <p className="px-5 pb-5 pt-1 text-sm text-muted">No goals yet. Your squad admin adds them in squad settings.</p>}
       <ul className="mt-2">
         {core.map((t) => (
           <TaskRow key={t.key} t={t} onClick={() => toggle(t)} readOnly={readOnly} busy={proof.busy === t.proof && !!t.proof} />

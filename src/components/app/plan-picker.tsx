@@ -19,6 +19,7 @@ export function PlanPicker({
   fullLabel = "Full 75 JO",
   customLabel = "Pick my own",
   fullText,
+  optional,
 }: {
   skip: string[];
   onChange: (skip: string[]) => void;
@@ -27,6 +28,8 @@ export function PlanPicker({
   fullLabel?: string;
   customLabel?: string;
   fullText?: string;
+  /** Just the chips, nothing required (side squads picking extra trackers). */
+  optional?: boolean;
 }) {
   const [mode, setMode] = React.useState<"full" | "custom">(skip.length ? "custom" : "full");
   const coreOn = CORE_KEYS.filter((k) => !skip.includes(k)).length;
@@ -35,9 +38,19 @@ export function PlanPicker({
   const toggle = (k: PlanKey) => {
     if (disabled) return;
     const off = skip.includes(k);
-    if (!off && CORE_KEYS.includes(k as (typeof CORE_KEYS)[number]) && coreOn <= 1) return; // keep at least one core task
+    if (!optional && !off && CORE_KEYS.includes(k as (typeof CORE_KEYS)[number]) && coreOn <= 1) return; // keep at least one core task
     onChange(off ? skip.filter((x) => x !== k) : [...skip, k]);
   };
+
+  if (optional) {
+    return (
+      <div className="grid grid-cols-2 gap-2">
+        {[...CORE_KEYS, ...life].map((k) => (
+          <Chip key={k} k={k} on={!skip.includes(k)} onClick={() => toggle(k)} disabled={disabled} />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div>

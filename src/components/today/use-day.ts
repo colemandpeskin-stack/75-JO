@@ -121,6 +121,7 @@ export function useDay(date: string) {
     tasks: me.home.tasks,
     bonus,
     skip: [...(me.challenge?.skip_tasks ?? []), ...(me.home.group?.skip_tasks ?? [])],
+    allRequired: !!me.home.group?.flex,
   });
 
   return {

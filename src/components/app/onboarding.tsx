@@ -10,7 +10,7 @@ import { Field, Input, Textarea } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { Segmented } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
-import { CORE_RULES, LIFESTYLE_GOALS, endDate, isFullPlan } from "@/lib/challenge";
+import { CORE_RULES, LIFESTYLE_GOALS, PLAN_LABELS, endDate, isFullPlan, type PlanKey } from "@/lib/challenge";
 import { addDays, detectTimeZone, formatDate, formatLong } from "@/lib/dates";
 import { compressImage } from "@/lib/image";
 import type { GroupPreview } from "@/lib/api/types";
@@ -101,7 +101,16 @@ export function Onboarding() {
   const rules = CORE_RULES.filter((r) => !skip.includes(r.key));
   const lifestyle = LIFESTYLE_GOALS.filter((g) => !skip.includes(g.key) && !(me.group?.disabled_tasks ?? []).includes(g.key));
 
-  const next = () => setStep((s) => Math.min(STEPS.length - 1, s + 1));
+  // joining a side squad (not a 75 JO challenge): no plan or targets steps
+  const flex = !!me.home.group?.flex;
+  const hiddenSteps = flex ? [2, 4] : [];
+  const visible = STEPS.map((_, i) => i).filter((i) => !hiddenSteps.includes(i));
+  const next = () => setStep((s) => visible.find((i) => i > s) ?? s);
+  const back = () => setStep((s) => [...visible].reverse().find((i) => i < s) ?? 0);
+  const squadGoals = [
+    ...(Object.keys(PLAN_LABELS) as PlanKey[]).filter((k) => !(me.home.group?.skip_tasks ?? []).includes(k)).map((k) => `${PLAN_LABELS[k].emoji} ${PLAN_LABELS[k].label}`),
+    ...me.home.tasks.map((t) => t.label),
+  ];
 
   const saveProfile = () =>
     run(async () => {
@@ -130,6 +139,7 @@ export function Onboarding() {
         setMyStart(preview.start_date);
         localStorage.removeItem(PENDING_INVITE);
       }
+      await refresh();
       next();
     });
 
@@ -173,7 +183,7 @@ export function Onboarding() {
     <div className="pt-safe mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-10">
       <div className="flex items-center gap-3 py-5">
         {step > 0 ? (
-          <button onClick={() => setStep(step - 1)} className="-ml-2 rounded-full p-2 text-muted hover:text-fg" aria-label="Back">
+          <button onClick={back} className="-ml-2 rounded-full p-2 text-muted hover:text-fg" aria-label="Back">
             <ArrowLeft className="size-5" />
           </button>
         ) : (
@@ -182,12 +192,12 @@ export function Onboarding() {
           </span>
         )}
         <div className="flex flex-1 gap-1.5">
-          {STEPS.map((s, i) => (
-            <div key={s} className={cn("h-1 flex-1 rounded-full transition-colors", i <= step ? "bg-volt" : "bg-line")} />
+          {visible.map((i) => (
+            <div key={STEPS[i]} className={cn("h-1 flex-1 rounded-full transition-colors", i <= step ? "bg-volt" : "bg-line")} />
           ))}
         </div>
         <span className="text-xs font-semibold text-muted tabular">
-          {step + 1}/{STEPS.length}
+          {visible.indexOf(step) + 1}/{visible.length}
         </span>
       </div>
 
@@ -300,7 +310,7 @@ export function Onboarding() {
           <>
             <Heading title="Your challenge" body="Optional details stay private — never on leaderboards." />
             <div className="space-y-4">
-              <Field label="Your start date" hint={`Your 75 days: ${formatDate(myStart)} → ${formatDate(endDate(myStart))}. Usually the same as your squad.`}>
+              <Field label="Your start date" hint={flex ? "Usually the same as your squad." : `Your 75 days: ${formatDate(myStart)} → ${formatDate(endDate(myStart))}. Usually the same as your squad.`}>
                 <Input type="date" value={myStart} min={addDays(today, -7)} onChange={(e) => setMyStart(e.target.value)} />
               </Field>
               <Field label="Birthdate (optional)" hint="Only used to check rush pass eligibility (21+). Never shown to anyone.">
@@ -328,7 +338,29 @@ export function Onboarding() {
           </>
         )}
 
-        {step === 5 && (
+        {step === 5 && flex && (
+          <>
+            <Heading title={`${groupLabel || "Squad"} goals`} body="Your squad sets these and can change them any time. A day counts when every goal is done." />
+            {squadGoals.length ? (
+              <ul className="space-y-2">
+                {squadGoals.map((label) => (
+                  <li key={label} className="rounded-2xl border border-line bg-surface p-4 font-semibold">
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-muted">No goals yet. Your squad admin adds them in squad settings.</p>
+            )}
+            <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-4">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[#2cf58b]" />
+              <span className="text-sm">I&apos;m in.</span>
+            </label>
+            <Footer onClick={finish} busy={busy} label="Let's go" disabled={!agree} />
+          </>
+        )}
+
+        {step === 5 && !flex && (
           <>
             <Heading
               title={isFullPlan(skip) ? "The standard" : "Your plan"}

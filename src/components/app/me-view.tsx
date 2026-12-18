@@ -123,13 +123,13 @@ export function MeView() {
 
       <Card>
         <SectionTitle>Daily targets</SectionTitle>
-        <TargetsFields value={targets} onChange={setTargets} skip={me.challenge?.skip_tasks} />
+        <TargetsFields value={targets} onChange={setTargets} skip={[...(me.challenge?.skip_tasks ?? []), ...(me.home.group?.skip_tasks ?? [])]} />
         <Button size="sm" className="mt-4" loading={busy === "targets"} onClick={() => run("targets", () => api.updateSettings({ ...targets }))}>
           Save targets
         </Button>
       </Card>
 
-      {me.challenge && (
+      {me.challenge && !me.home.group?.flex && (
         <Card id="plan">
           <SectionTitle>Your plan</SectionTitle>
           {started ? (

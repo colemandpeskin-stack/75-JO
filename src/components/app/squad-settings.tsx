@@ -217,30 +217,11 @@ export function SquadSettings() {
         <SectionTitle action={locked && <Lock className="size-4 text-muted" />}>{g.flex ? "Squad goals" : "Lifestyle goals"}</SectionTitle>
         <p className="text-sm text-muted">
           {g.flex
-            ? "Pick what this squad tracks and add your own goals. Change them any time. Everyone here is scored by these, starting from the day they joined."
+            ? "Add whatever your squad is doing. A day counts when every goal is done. Change them any time; everyone is scored from the day they joined."
             : started
               ? "Locked for the rest of the challenge."
               : "Configure before day one. They lock when the challenge starts."}
         </p>
-        {g.flex && (
-          <div className="pb-2">
-            <PlanPicker
-              key={(g.skip_tasks ?? []).join(",")}
-              skip={squadSkip}
-              onChange={setSquadSkip}
-              disabled={!isAdmin}
-              fullLabel="Everything"
-              customLabel="Pick goals"
-              fullText="All 10 daily must-dos plus the bonus habits."
-            />
-            {isAdmin && squadSkip.join(",") !== (g.skip_tasks ?? []).join(",") && (
-              <Button size="sm" className="mt-3" loading={busy === "squadgoals"} onClick={() => run("squadgoals", () => api.updateGroup(g.id, { skip_tasks: squadSkip }), "Squad goals saved")}>
-                Save squad goals
-              </Button>
-            )}
-            <p className="mb-1 mt-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Your own goals</p>
-          </div>
-        )}
         {!g.flex && LIFESTYLE_GOALS.map((goal) => (
           <div key={goal.key} className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-3.5">
             <div className="flex-1">
@@ -253,7 +234,7 @@ export function SquadSettings() {
         {me.tasks.map((t) => (
           <div key={t.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-3.5">
             <p className="flex-1 text-sm font-semibold">{t.label}</p>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">Custom</span>
+            {!g.flex && <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">Custom</span>}
             {isAdmin && !locked && (
               <button onClick={() => run("task", () => api.deleteTask(t.id))} className="p-1 text-dim hover:text-danger" aria-label={`Remove ${t.label}`}>
                 <Trash2 className="size-4" />
@@ -273,11 +254,23 @@ export function SquadSettings() {
               }, "Goal added");
             }}
           >
-            <Input value={newTask} onChange={(e) => setNewTask(e.target.value)} maxLength={60} placeholder="Add a goal, e.g. 10-minute cold shower" />
+            <Input value={newTask} onChange={(e) => setNewTask(e.target.value)} maxLength={60} placeholder={g.flex ? "Add a goal, e.g. Gym session" : "Add a goal, e.g. 10-minute cold shower"} />
             <Button type="submit" size="icon" className="h-12 w-12 shrink-0" aria-label="Add goal" loading={busy === "task"}>
               {busy !== "task" && <Plus />}
             </Button>
           </form>
+        )}
+        {g.flex && (
+          <div className="border-t border-line pt-4">
+            <p className="text-sm font-semibold">Also count app trackers (optional)</p>
+            <p className="mb-3 mt-0.5 text-xs text-muted">Turn on any of the app&apos;s built-in trackers you want to count too. All off by default.</p>
+            <PlanPicker key={(g.skip_tasks ?? []).join(",")} skip={squadSkip} onChange={setSquadSkip} disabled={!isAdmin} optional />
+            {isAdmin && [...squadSkip].sort().join(",") !== [...(g.skip_tasks ?? [])].sort().join(",") && (
+              <Button size="sm" className="mt-3" loading={busy === "squadgoals"} onClick={() => run("squadgoals", () => api.updateGroup(g.id, { skip_tasks: squadSkip }), "Squad goals saved")}>
+                Save trackers
+              </Button>
+            )}
+          </div>
         )}
       </Card>
 

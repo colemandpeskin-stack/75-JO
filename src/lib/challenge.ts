@@ -98,6 +98,8 @@ export interface EvalInput {
   bonus?: Bonus;
   /** Tasks this person chose not to track (their personal plan). */
   skip?: readonly string[];
+  /** Side squads: every goal is required (there is no core standard). */
+  allRequired?: boolean;
 }
 
 /** Short labels for the plan picker. */
@@ -201,13 +203,16 @@ export function evaluateDay(input: EvalInput) {
     for (let i = tasks.length - 1; i >= 0; i--) if (skip.has(tasks[i].key)) tasks.splice(i, 1);
   }
   const done = tasks.filter((t) => t.done).length;
-  const coreComplete = tasks.filter((t) => t.group === "core").every((t) => t.done);
+  const core = tasks.filter((t) => t.group === "core");
+  const allDone = tasks.length > 0 && done === tasks.length;
+  const coreComplete = input.allRequired || !core.length ? allDone : core.every((t) => t.done);
   return {
     tasks,
     done,
     total: tasks.length,
     completion: tasks.length ? Math.round((10000 * done) / tasks.length) / 100 : 0,
     coreComplete,
+    allRequired: !!input.allRequired,
   };
 }
 

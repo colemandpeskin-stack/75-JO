@@ -183,7 +183,7 @@ function recompute(db: DemoDB, date: string) {
   const hasJournal = !!journal && (journal.body.trim().length > 0 || Object.keys(journal.prompts).length > 0);
   const hasPhoto = db.photos.some((p) => p.log_date === date);
   const perks = (db.spins ?? []).filter((x) => x.applies_on === date && x.target_id === DEMO_USER_ID).map((x) => x.perk);
-  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks, bonus: bonusFor(perks), skip: [...(db.challenges.find((c) => c.user_id === DEMO_USER_ID)?.skip_tasks ?? []), ...(db.group?.skip_tasks ?? [])] });
+  const ev = evaluateDay({ log, workouts, protein, hasPhoto, hasJournal, settings: db.settings, group: db.group, tasks: db.tasks, bonus: bonusFor(perks), skip: [...(db.challenges.find((c) => c.user_id === DEMO_USER_ID)?.skip_tasks ?? []), ...(db.group?.skip_tasks ?? [])], allRequired: !!db.group?.flex });
   Object.assign(log, {
     protein_g: protein,
     workout_count: workouts.length,
@@ -592,7 +592,7 @@ export function createDemoApi(): Api {
       }),
     addTask: (groupId, label) =>
       mutate((d) => {
-        if (d.group && d.group.start_date <= today()) throw new Error("The challenge has started — goals are locked");
+        if (d.group && !d.group.flex && d.group.start_date <= today()) throw new Error("The challenge has started — goals are locked");
         d.tasks.push({ id: uid(), group_id: groupId, label, sort: d.tasks.length });
       }),
     deleteTask: (id) => mutate((d) => void (d.tasks = d.tasks.filter((t) => t.id !== id))),
